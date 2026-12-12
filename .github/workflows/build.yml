@@ -335,6 +335,10 @@ jobs:
      .btn:active,.btn:focus{border-color:var(--glow);outline:none}
      #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#0e1d5a;border:1px solid var(--line);padding:10px 20px;border-radius:999px;opacity:0;transition:opacity .2s;pointer-events:none;font-size:15px;z-index:9}
      #toast.on{opacity:1}
+     .sb{display:block;width:min(520px,100%);margin:0 0 6px 6px;padding:12px 16px;border-radius:12px;border:1px solid var(--glow);background:#050d33;color:var(--text);font:17px system-ui,Roboto,sans-serif;-webkit-user-select:text;user-select:text}
+     h2 .ib{margin-left:4px;border:1px solid var(--line);border-radius:12px;background:var(--tile)}
+     .tile,.poster,.ib{touch-action:manipulation;-webkit-touch-callout:none}
+     .ic img,.pi img,.mini img,.ib img{pointer-events:none;-webkit-user-drag:none}
      .poster{flex:none;width:clamp(140px,14vw,190px);position:relative;outline:none}
      .pi{aspect-ratio:2/3;border-radius:16px;overflow:hidden;background:var(--tile);border:1px solid var(--line);box-shadow:0 8px 22px rgba(0,0,0,.4);position:relative;display:grid;place-items:center;font-size:40px;font-weight:700;transition:transform .15s,box-shadow .15s}
      .pi img{width:100%;height:100%;object-fit:cover;display:block}
@@ -404,6 +408,8 @@ jobs:
      hist: '<path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/><path d="M12 8v4l3 2"/>',
      gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
      chev: '<path d="m6 9 6 6 6-6"/>',
+     bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+     search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
      wifi: '<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10.5 10.5 0 0 1 14 0M8.5 16a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="19" r="1" fill="currentColor"/>'
      };
      const svg = (n, c) => `<svg class="${c || ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]}</svg>`;
@@ -426,12 +432,17 @@ jobs:
      { n: 'Perplexity', m: /perplexity/i, c: '#1f8a8a', u: 'https://www.perplexity.ai' },
      { n: 'Grok', m: /^grok$/i, c: '#333', u: 'https://grok.com' }
      ],
+     shortcuts: [
+     { n: 'Chrome', m: /^(google )?chrome$/i, c: '#4285f4', u: 'https://www.google.com' },
+     { n: 'Play Store', m: /play store|loja play/i, c: '#0f9d58', u: 'https://play.google.com' }
+     ],
      fav: [/play store/i, /^youtube$/i, /spotify/i, /deezer/i, /disney/i, /^meo/i, /^nos/i, /rtp play/i]
      };
      const MOCK = [
      { n: 'Netflix', p: 'mock.netflix' }, { n: 'YouTube', p: 'mock.yt' }, { n: 'Spotify', p: 'mock.sp' },
      { n: 'Jogo Exemplo', p: 'mock.game', g: true }, { n: 'Calculadora', p: 'mock.calc' }
      ];
+     let searchOn = false;
      let apps = [], favs = null, recent = LS.get('recent', []), view = LS.get('view', 'home'), openG = { ia: true };
      const find = re => apps.find(a => re.test(a.n));
      const res = d => { const a = find(d.m); return a ? { n: a.n, p: a.p, c: d.c } : { n: d.n, u: d.u, c: d.c }; };
@@ -465,6 +476,19 @@ jobs:
      else { favs.push(o.p); toast('Adicionada aos Favoritos'); }
      LS.set('favs', favs); render();
      }
+     // Toque longo que funciona no Android: usa o evento contextmenu e um temporizador.
+     // Não cancela quando o sistema envia pointercancel; só cancela se o dedo se mexer (scroll).
+     function longPress(d, onLong, onTap) {
+     let t, sx = 0, sy = 0, fired = false;
+     const cancel = () => clearTimeout(t);
+     const fire = () => { if (fired) return; fired = true; cancel(); onLong(); };
+     d.onpointerdown = e => { fired = false; sx = e.clientX; sy = e.clientY; cancel(); t = setTimeout(fire, 550); };
+     d.onpointermove = e => { if (Math.abs(e.clientX - sx) > 12 || Math.abs(e.clientY - sy) > 12) cancel(); };
+     d.onpointerup = cancel; d.onpointerleave = cancel;
+     d.oncontextmenu = e => { e.preventDefault(); fire(); };
+     d.ondragstart = e => e.preventDefault();
+     d.onclick = () => { if (fired) { fired = false; return; } onTap(); };
+     }
      function tile(o, showStar) {
      const d = document.createElement('div');
      d.className = 'tile'; d.tabIndex = 0;
@@ -475,12 +499,7 @@ jobs:
      if (!o.p && !o.go) { const w = document.createElement('em'); w.textContent = 'site'; d.appendChild(w); }
      if (showStar && o.p && favs.includes(o.p)) d.insertAdjacentHTML('beforeend', svg('star', 'st'));
      const s = document.createElement('span'); s.textContent = o.n; d.appendChild(s);
-     let t, long = false;
-     d.onpointerdown = () => { long = false; t = setTimeout(() => { if (o.p) { long = true; appMenu(o); } }, 650); };
-     const cl = () => clearTimeout(t);
-     d.onpointerup = cl; d.onpointerleave = cl; d.onpointercancel = cl;
-     d.oncontextmenu = e => e.preventDefault();
-     d.onclick = () => { if (!long) open(o); };
+     longPress(d, () => { if (o.p) appMenu(o); }, () => open(o));
      d.onkeydown = e => { if (e.key === 'Enter') open(o); };
      return d;
      }
@@ -540,12 +559,7 @@ jobs:
      d.appendChild(pi);
      const b = document.createElement('b'); b.textContent = s.t; d.appendChild(b);
      const sm = document.createElement('small'); sm.textContent = [s.svc, showTxt(s)].filter(Boolean).join(' · ') || 'Toca sem largar para editar'; d.appendChild(sm);
-     let t, long = false;
-     d.onpointerdown = () => { long = false; t = setTimeout(() => { long = true; editShow(s, false); }, 650); };
-     const cl = () => clearTimeout(t);
-     d.onpointerup = cl; d.onpointerleave = cl; d.onpointercancel = cl;
-     d.oncontextmenu = e => e.preventDefault();
-     d.onclick = () => { if (!long) playShow(s); };
+     longPress(d, () => editShow(s, false), () => playShow(s));
      d.onkeydown = e => { if (e.key === 'Enter') playShow(s); };
      return d;
      }
@@ -635,6 +649,7 @@ jobs:
      { id: 'home', t: 'Início', i: 'home' },
      { id: 'stream', t: 'Streaming', i: 'monitor', sub: () => D.stream.map(res) },
      { id: 'ia', t: 'IA', i: 'chip', sub: () => D.ai.map(res).concat([{ n: 'Outras IA', go: 'ia' }]) },
+     { id: 'shortcuts', t: 'Atalhos', i: 'bolt' },
      { id: 'apps', t: 'Aplicações', i: 'grid' },
      { id: 'movies', t: 'Filmes e Séries', i: 'film' },
      { id: 'games', t: 'Jogos', i: 'pad' },
@@ -679,10 +694,23 @@ jobs:
      m.append(sec('Recentes', 'hist'), prow(shows));
      m.append(sec('IA', 'chip'), row(AI));
      m.append(sec('As Minhas Apps', 'star'), row(FV, plus('Adicionar', () => go('apps'))));
+     } else if (view === 'shortcuts') {
+     m.append(sec('Atalhos', 'bolt'), hint('Mantém o dedo numa app para ver as informações.'), grid(D.shortcuts.map(res)));
      } else if (view === 'stream') { m.append(sec('Streaming', 'monitor'), grid(S));
      } else if (view === 'ia') { m.append(sec('IA', 'chip'), grid(AI));
      } else if (view === 'apps') {
-     m.append(sec('Aplicações', 'grid'), hint('Mantém o dedo numa app para ver as informações ou pôr nos Favoritos (estrela).'), grid(allApps, true));
+     const h = sec('Aplicações', 'grid');
+     const lb = document.createElement('button'); lb.className = 'ib'; lb.setAttribute('aria-label', 'Pesquisar'); lb.innerHTML = svg('search');
+     lb.onclick = () => { searchOn = !searchOn; render(); };
+     h.appendChild(lb); m.append(h);
+     const box = document.createElement('div');
+     const nrm = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+     const draw = t => { const k = nrm(t.trim()); const l = k ? allApps.filter(a => nrm(a.n).includes(k)) : allApps; box.innerHTML = ''; box.append(l.length ? grid(l, true) : hint('Nenhuma app encontrada.')); fillIcons(); };
+     if (searchOn) {
+     const inp = document.createElement('input'); inp.className = 'sb'; inp.type = 'search'; inp.placeholder = 'Pesquisar app pelo nome…';
+     inp.oninput = () => draw(inp.value); m.append(inp); setTimeout(() => inp.focus(), 60);
+     } else m.append(hint('Mantém o dedo numa app para ver as informações ou pôr nos Favoritos (estrela).'));
+     m.append(box); draw('');
      } else if (view === 'movies') {
      m.append(sec('Filmes e Séries', 'film'), grid(S));
      m.append(btn('Onde ver um título', 'Abre o JustWatch no browser', () => open({ n: 'JustWatch', u: 'https://www.justwatch.com/pt' })));
@@ -699,6 +727,7 @@ jobs:
      m.append(btn('Definições do Android', 'Wi-Fi, ecrã, som, aplicações…', () => A ? A.openSettings() : toast('Só disponível no tablet')));
      m.append(btn('Launcher predefinido', 'Escolher qual o ecrã inicial do tablet', () => A ? A.openHomeSettings() : toast('Só disponível no tablet')));
      m.append(btn('Chave TMDB', tkey() ? 'Guardada. Toca para alterar' : 'Necessária para as capas das séries', tmdbKeyModal));
+     m.append(hint('Versão 6 do launcher (com pesquisa de apps)'));
      m.append(btn('Repor favoritos', 'Volta à seleção inicial de apps', () => { favs = D.fav.map(find).filter(Boolean).map(a => a.p); LS.set('favs', favs); toast('Favoritos repostos'); render(); }));
      }
      renderNav(); fillIcons(); m.scrollTop = st;
@@ -715,7 +744,7 @@ jobs:
      if (!favs.includes(ch.p)) { favs.unshift(ch.p); LS.set('favs', favs); }
      }
      const cb = $('#chrome');
-     if (ch) { cb.hidden = false; cb.onclick = () => open({ n: ch.n, p: ch.p }); cb.innerHTML = A ? '<img data-p="' + ch.p + '" alt="Chrome">' : 'C'; }
+     if (ch) { cb.hidden = false; longPress(cb, () => appMenu({ n: ch.n, p: ch.p }), () => open({ n: ch.n, p: ch.p })); cb.innerHTML = A ? '<img data-p="' + ch.p + '" alt="Chrome">' : 'C'; }
      else cb.hidden = true;
      render();
      }
