@@ -95,6 +95,11 @@ jobs:
      </application>
      </manifest>
      __FIM__
+     if [ -f ic_launcher.png ]; then
+      mkdir -p app/src/main/res/drawable-nodpi
+      mv ic_launcher.png app/src/main/res/drawable-nodpi/ic_launcher.png
+      sed -i 's/android:label="Meu Launcher"/android:label="Meu Launcher" android:icon="@drawable\/ic_launcher"/' app/src/main/AndroidManifest.xml
+     fi
      mkdir -p app/src/main/java/pt/nuno/launcher
      cat > app/src/main/java/pt/nuno/launcher/MainActivity.java <<'__FIM__'
      package pt.nuno.launcher;
