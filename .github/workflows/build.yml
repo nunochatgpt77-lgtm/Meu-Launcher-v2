@@ -561,7 +561,8 @@ jobs:
      { n: 'Copilot', m: /copilot/i, c: '#7a4bd6', u: 'https://copilot.microsoft.com' },
      { n: 'Claude', m: /^claude$/i, c: '#d9774f', u: 'https://claude.ai' },
      { n: 'Perplexity', m: /perplexity/i, c: '#1f8a8a', u: 'https://www.perplexity.ai' },
-     { n: 'Grok', m: /^grok$/i, c: '#333', u: 'https://grok.com' }
+     { n: 'Grok', m: /^grok$/i, c: '#333', u: 'https://grok.com' },
+     { n: 'Alexa', m: /^alexa$/i, c: '#00caff', u: 'https://alexa.amazon.com' }
      ],
      shortcuts: [
      { n: 'Chrome', m: /^(google )?chrome$/i, c: '#4285f4', u: 'https://www.google.com' },
