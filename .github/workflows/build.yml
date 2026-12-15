@@ -1014,7 +1014,7 @@ jobs:
      const NAV = [
      { id: 'home', t: 'Início', i: 'home' },
      { id: 'missoes', t: 'Missões', i: 'cal' },
-     { id: 'meuia', t: 'Meu Launcher IA', i: 'chip' },
+     { id: 'meuia', t: 'Assistente', i: 'chip' },
      { id: 'ia', t: 'IA', i: 'chip', sub: () => D.ai.map(res) },
      { id: 'stream', t: 'Streaming', i: 'monitor', sub: () => D.stream.map(res) },
      { id: 'shortcuts', t: 'Atalhos', i: 'bolt' },
@@ -1205,7 +1205,7 @@ jobs:
      const IA_MODELO_PADRAO = '';
      let iaMsgs = [];
      const IA_GUIA = [
-     'Es o assistente do Meu Launcher, um launcher Android para tablet feito pelo Nuno. Responde sempre em portugues de Portugal, de forma simples e com passos numerados. Trata o utilizador por tu.',
+     'Es o assistente de duvidas do Meu Launcher, um launcher Android para tablet feito pelo Nuno. Responde apenas a duvidas sobre o launcher. Se perguntarem outra coisa, diz que so ajudas com o launcher. Responde sempre em portugues de Portugal, de forma simples e com passos numerados. Trata o utilizador por tu.',
      'Separadores do launcher: Inicio (relogio, meteorologia e atalhos), Missoes (lembretes semanais), Meu Launcher IA (este chat), IA (ChatGPT, Gemini, Copilot, Claude, Perplexity, Grok, Alexa e Amigo ai), Streaming (Prime Video, Disney+, SkyShowtime), Atalhos, Aplicacoes, Filmes e Series, Jogos, Favoritos, Recentes, Definicoes e Instrucoes.',
      'Capas dos filmes e series: precisam da chave TMDB. Passo a passo: 1) Cria uma conta gratuita em themoviedb.org. 2) Vai a Definicoes do TMDB (api) e pede uma chave de programador. 3) Copia a API Key ou o Token de Leitura. 4) No launcher abre Definicoes e carrega em Chave TMDB, cola a chave e guarda. 5) Abre Filmes e Series e as capas aparecem. Se a chave estiver em falta, o launcher pede-a automaticamente. Se aparecer chave invalida, confirma que copiaste a chave toda, sem espacos. O separador Instrucoes tem os botoes com os sites.',
      'Chave da IA (este chat): cria-a no Google AI Studio (aistudio.google.com/apikey), carrega em Create API key e cola-a com o botao Chave no Meu Launcher IA. A chave fica guardada so no tablet.',
@@ -1272,11 +1272,11 @@ jobs:
      function vistaIA(m) {
      const box = document.createElement('div'); box.className = 'ia-box';
      const top = document.createElement('div'); top.className = 'ia-h';
-     top.innerHTML = '<b>Meu Launcher IA</b>';
+     top.innerHTML = '<b>Assistente</b>';
      const kb = document.createElement('button'); kb.className = 'btn ia-k'; kb.textContent = 'Chave'; kb.onclick = iaChaveModal;
      top.appendChild(kb);
      const msgs = document.createElement('div'); msgs.className = 'ia-msgs';
-     if (!iaMsgs.length) msgs.innerHTML = '<p class="hint">Escreve uma pergunta em baixo.</p>';
+     if (!iaMsgs.length) msgs.innerHTML = iaKey() ? '<p class="hint">Escreve uma duvida sobre o launcher em baixo.</p>' : '<p class="hint">Ainda nao tens chave. Carrega em Chave (em cima) e segue os passos: cria a chave no Google AI Studio e cola-a aqui.</p>';
      iaMsgs.forEach(x => { const d = document.createElement('div'); d.className = 'ia-m ' + x.r; d.textContent = x.t; msgs.appendChild(d); });
      const row = document.createElement('div'); row.className = 'ia-in';
      const inp = document.createElement('input'); inp.id = 'iaq'; inp.type = 'text'; inp.placeholder = 'Escreve a tua pergunta…';
