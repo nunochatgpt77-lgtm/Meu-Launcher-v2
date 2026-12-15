@@ -1184,7 +1184,7 @@ jobs:
          });
        });
      }
-     const IA_MODELO_PADRAO = 'gemini-2.5-flash';
+     const IA_MODELO_PADRAO = '';
      let iaMsgs = [];
      const iaKey = () => LS.get('geminiKey', '');
      const iaModelo = () => LS.get('geminiModel', IA_MODELO_PADRAO) || IA_MODELO_PADRAO;
@@ -1195,19 +1195,35 @@ jobs:
      m.append(lab('Modelo'));
      const mo = document.createElement('input'); mo.type = 'text'; mo.value = iaModelo(); m.appendChild(mo);
      const r = document.createElement('div'); r.className = 'row2';
-     r.appendChild(mbtn('Guardar', () => { LS.set('geminiKey', k.value.trim()); LS.set('geminiModel', mo.value.trim() || IA_MODELO_PADRAO); closeModal(); toast('Chave guardada'); }));
+     r.appendChild(mbtn('Guardar', () => { LS.set('geminiKey', k.value.trim()); LS.set('geminiModel', mo.value.trim()); closeModal(); toast('Chave guardada'); }));
      r.appendChild(mbtn('Cancelar', closeModal));
      m.appendChild(r);
      });
      }
+     async function escolherModelo() {
+     const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(iaKey()));
+     const j = await r.json();
+     if (!r.ok || j.error) throw new Error((j.error && j.error.message) || ('erro ' + r.status));
+     const lista = (j.models || []).filter(x => (x.supportedGenerationMethods || []).indexOf('generateContent') >= 0).map(x => x.name.replace('models/', ''));
+     const flash = lista.filter(n => /gemini/.test(n) && /flash/.test(n) && !/preview|exp|tts|image|live|embed/.test(n));
+     const escolhido = flash.find(n => /lite/.test(n)) || flash[0] || lista.find(n => /gemini/.test(n));
+     if (!escolhido) throw new Error('nenhum modelo disponível para esta chave');
+     LS.set('geminiModel', escolhido);
+     return escolhido;
+     }
      async function perguntarIA() {
-     const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(iaModelo()) + ':generateContent?key=' + encodeURIComponent(iaKey());
+     let modelo = iaModelo() || await escolherModelo();
+     for (let t = 0; t < 2; t++) {
+     const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(modelo) + ':generateContent?key=' + encodeURIComponent(iaKey());
      const contents = iaMsgs.filter(x => !x.temp).map(x => ({ role: x.r === 'u' ? 'user' : 'model', parts: [{ text: x.t }] }));
      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: contents }) });
      const j = await r.json();
+     if (r.status === 404 && t === 0) { modelo = await escolherModelo(); continue; }
      if (!r.ok || j.error) throw new Error((j.error && j.error.message) || ('erro ' + r.status));
      const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
      return parts.map(p => p.text || '').join('').trim() || 'Sem resposta.';
+     }
+     throw new Error('não consegui escolher um modelo');
      }
      async function enviarIA() {
      const inp = $('#iaq'); const q = (inp ? inp.value : '').trim();
