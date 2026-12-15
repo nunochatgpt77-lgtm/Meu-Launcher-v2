@@ -1023,8 +1023,7 @@ jobs:
      { id: 'games', t: 'Jogos', i: 'pad' },
      { id: 'favs', t: 'Favoritos', i: 'star' },
      { id: 'recent', t: 'Recentes', i: 'hist' },
-     { id: 'settings', t: 'Definições', i: 'gear' },
-     { id: 'instrucoes', t: 'Instruções', i: 'chip' }
+     { id: 'settings', t: 'Definições', i: 'gear' }
      ];
      function go(id) { view = id; LS.set('view', id); $('#main').scrollTop = 0; render(); }
      function renderNav() {
@@ -1101,7 +1100,6 @@ jobs:
      m.append(btn('Chave TMDB', tkey() ? 'Guardada. Toca para alterar' : 'Necessária para as capas das séries', tmdbKeyModal));
      m.append(hint('Versão 9 do launcher (Wi-Fi, hora e cidades)'));
      m.append(btn('Repor favoritos', 'Volta à seleção inicial de apps', () => { favs = D.fav.map(find).filter(Boolean).map(a => a.p); LS.set('favs', favs); toast('Favoritos repostos'); render(); }));
-     } else if (view === 'instrucoes') {
      const abre = u => A ? A.openUrl(u) : toast('Só disponível no tablet');
      m.append(sec('Instruções', 'chip'));
      m.append(hint('Chave da IA (para o Meu Launcher IA)'));
