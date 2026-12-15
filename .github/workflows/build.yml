@@ -194,6 +194,8 @@ jobs:
      web.setBackgroundColor(0xFF050A22);
      setContentView(web);
      web.requestFocus();
+     getWindow().setStatusBarColor(0xFF050A22);
+     getWindow().setNavigationBarColor(0xFF050A22);
      WebSettings s = web.getSettings();
      s.setJavaScriptEnabled(true);
      s.setDomStorageEnabled(true);
