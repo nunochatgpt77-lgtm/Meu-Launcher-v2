@@ -350,7 +350,7 @@ jobs:
      }
      @JavascriptInterface
      public void reiniciar() {
-     new Handler(Looper.getMainLooper()).post(new Runnable() { public void run() { MainActivity.this.recreate(); } });
+     new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { public void run() { MainActivity.this.recreate(); } });
      }
      @JavascriptInterface
      public void openSettings() {
@@ -491,7 +491,7 @@ jobs:
          static void mostrarCartao(Context ctx, String titulo) {
              final Context app = ctx.getApplicationContext();
              if (!Settings.canDrawOverlays(app)) return;
-             new Handler(Looper.getMainLooper()).post(() -> {
+             new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
                  try {
                      final WindowManager wm = (WindowManager) app.getSystemService(Context.WINDOW_SERVICE);
                      float dp = app.getResources().getDisplayMetrics().density;
