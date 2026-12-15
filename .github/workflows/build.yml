@@ -1023,7 +1023,8 @@ jobs:
      { id: 'games', t: 'Jogos', i: 'pad' },
      { id: 'favs', t: 'Favoritos', i: 'star' },
      { id: 'recent', t: 'Recentes', i: 'hist' },
-     { id: 'settings', t: 'Definições', i: 'gear' }
+     { id: 'settings', t: 'Definições', i: 'gear' },
+     { id: 'instrucoes', t: 'Instruções', i: 'chip' }
      ];
      function go(id) { view = id; LS.set('view', id); $('#main').scrollTop = 0; render(); }
      function renderNav() {
@@ -1100,6 +1101,19 @@ jobs:
      m.append(btn('Chave TMDB', tkey() ? 'Guardada. Toca para alterar' : 'Necessária para as capas das séries', tmdbKeyModal));
      m.append(hint('Versão 9 do launcher (Wi-Fi, hora e cidades)'));
      m.append(btn('Repor favoritos', 'Volta à seleção inicial de apps', () => { favs = D.fav.map(find).filter(Boolean).map(a => a.p); LS.set('favs', favs); toast('Favoritos repostos'); render(); }));
+     } else if (view === 'instrucoes') {
+     const abre = u => A ? A.openUrl(u) : toast('Só disponível no tablet');
+     m.append(sec('Instruções', 'chip'));
+     m.append(hint('Chave da IA (para o Meu Launcher IA)'));
+     m.append(hint('1. Entra no Google AI Studio com a tua conta Google.'));
+     m.append(hint('2. Carrega em "Create API key" e escolhe um projeto (ou cria um novo).'));
+     m.append(hint('3. Copia a chave (começa por AIza) e cola-a no botão "Chave" do Meu Launcher IA.'));
+     m.append(btn('Google AI Studio', 'Criar a chave da IA (gratuita)', () => abre('https://aistudio.google.com/apikey')));
+     m.append(hint('Chave dos filmes (TMDB)'));
+     m.append(hint('1. Cria uma conta gratuita em themoviedb.org.'));
+     m.append(hint('2. Vai a Definições → API e pede uma chave de programador (aceita os termos).'));
+     m.append(hint('3. Copia a "API Key" (ou o Token de Leitura) e cola-a em Definições → Chave TMDB.'));
+     m.append(btn('TMDB', 'Criar a chave dos filmes (gratuita)', () => abre('https://www.themoviedb.org/settings/api')));
      }
      renderNav(); fillIcons(); m.scrollTop = st;
      }
