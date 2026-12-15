@@ -1380,6 +1380,7 @@ jobs:
      tick(); setInterval(tick, 1000);
      wx(); setInterval(wx, 15 * 60 * 1000);
      loadApps();
+     if (!iaKey()) setTimeout(iaInstrucoesModal, 600);
      // Navegação com o comando da TV
      if (TV) (function () {
      const SEL = '.tile,.poster,.nv,.ib,.hb,.btn,.res,input,select';
