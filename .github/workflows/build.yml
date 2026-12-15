@@ -972,15 +972,15 @@ jobs:
      window.onBack = () => { if ($('#modal').classList.contains('on')) closeModal(); else go('home'); };
      const NAV = [
      { id: 'home', t: 'Início', i: 'home' },
-     { id: 'stream', t: 'Streaming', i: 'monitor', sub: () => D.stream.map(res) },
+     { id: 'missoes', t: 'Missões', i: 'cal' },
      { id: 'ia', t: 'IA', i: 'chip', sub: () => D.ai.map(res) },
+     { id: 'stream', t: 'Streaming', i: 'monitor', sub: () => D.stream.map(res) },
      { id: 'shortcuts', t: 'Atalhos', i: 'bolt' },
      { id: 'apps', t: 'Aplicações', i: 'grid' },
      { id: 'movies', t: 'Filmes e Séries', i: 'film' },
      { id: 'games', t: 'Jogos', i: 'pad' },
      { id: 'favs', t: 'Favoritos', i: 'star' },
      { id: 'recent', t: 'Recentes', i: 'hist' },
-     { id: 'missoes', t: 'Missões', i: 'cal' },
      { id: 'settings', t: 'Definições', i: 'gear' }
      ];
      function go(id) { view = id; LS.set('view', id); $('#main').scrollTop = 0; render(); }
