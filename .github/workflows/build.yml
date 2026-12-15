@@ -1162,13 +1162,17 @@ jobs:
          const inp = document.createElement('input'); inp.placeholder = 'Ex.: Ir buscar a encomenda'; inp.type = 'text'; m.appendChild(inp);
          const sel = document.createElement('select');
          sel.innerHTML = ORDEM.map(i => '<option value="' + i + '">' + DIAS_NOME[i] + '</option>').join('');
-         const hr = document.createElement('input'); hr.type = 'time'; hr.value = '09:00';
-         m.append(lab('Dia da semana'), sel, lab('Hora'), hr);
+         const hh = document.createElement('select'); const mm = document.createElement('select');
+         hh.innerHTML = Array.from({length: 24}, (_, i) => '<option value="' + String(i).padStart(2, '0') + '"' + (i === 9 ? ' selected' : '') + '>' + String(i).padStart(2, '0') + 'h</option>').join('');
+         mm.innerHTML = Array.from({length: 60}, (_, i) => '<option value="' + String(i).padStart(2, '0') + '">' + String(i).padStart(2, '0') + ' min</option>').join('');
+         const row = document.createElement('div'); row.className = 'row2'; row.append(hh, mm);
+         const hora = () => hh.value + ':' + mm.value;
+         m.append(lab('Dia da semana'), sel, lab('Hora'), row);
          const r = document.createElement('div'); r.className = 'row2';
          r.appendChild(mbtn('Guardar', () => {
            const n = inp.value.trim();
-           if (!n || !hr.value) { toast('Escreve o nome e a hora'); return; }
-           missoes.push({ id: 'm' + Date.now(), n: n, d: +sel.value, h: hr.value });
+           if (!n) { toast('Escreve o nome da missão'); return; }
+           missoes.push({ id: 'm' + Date.now(), n: n, d: +sel.value, h: hora() });
            saveMissoes(); agendarMissoes(); closeModal(); render(); toast('Missão guardada');
          }));
          r.appendChild(mbtn('Cancelar', closeModal));
