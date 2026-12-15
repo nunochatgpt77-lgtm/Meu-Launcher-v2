@@ -76,6 +76,7 @@ jobs:
      <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
      <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
      <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
      <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
      <uses-feature android:name="android.software.leanback" android:required="false" />
      <application
@@ -207,7 +208,11 @@ jobs:
      getWindow().setNavigationBarColor(0xFF050A22);
      if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
      android.content.SharedPreferences sp = getSharedPreferences("missoes", MODE_PRIVATE);
-     if (!Settings.canDrawOverlays(this) && !sp.getBoolean("overlayAsked", false)) {
+     android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(Context.ALARM_SERVICE);
+     if (android.os.Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms() && !sp.getBoolean("exactAsked", false)) {
+     sp.edit().putBoolean("exactAsked", true).apply();
+     startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName())));
+     } else if (!Settings.canDrawOverlays(this) && !sp.getBoolean("overlayAsked", false)) {
      sp.edit().putBoolean("overlayAsked", true).apply();
      startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
      }
@@ -497,7 +502,7 @@ jobs:
 
          static void schedule(Context ctx, String id, long quando, String titulo, long intervalo) {
              AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
-             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, quando, pending(ctx, id, quando, titulo, intervalo));
+             if (android.os.Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, quando, pending(ctx, id, quando, titulo, intervalo)); else am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, quando, pending(ctx, id, quando, titulo, intervalo));
          }
 
          static void cancel(Context ctx, String id) {
