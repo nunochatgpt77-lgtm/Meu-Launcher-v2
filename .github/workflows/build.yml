@@ -73,6 +73,8 @@ jobs:
      <uses-permission android:name="android.permission.INTERNET" />
      <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
      <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
      <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
      <uses-feature android:name="android.software.leanback" android:required="false" />
      <application
@@ -96,6 +98,12 @@ jobs:
      <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
      </intent-filter>
      </activity>
+     <receiver android:name=".ReminderReceiver" android:exported="false" />
+     <receiver android:name=".BootReceiver" android:exported="true">
+     <intent-filter>
+     <action android:name="android.intent.action.BOOT_COMPLETED" />
+     </intent-filter>
+     </receiver>
      </application>
      </manifest>
      __FIM__
@@ -196,6 +204,7 @@ jobs:
      web.requestFocus();
      getWindow().setStatusBarColor(0xFF050A22);
      getWindow().setNavigationBarColor(0xFF050A22);
+     if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
      WebSettings s = web.getSettings();
      s.setJavaScriptEnabled(true);
      s.setDomStorageEnabled(true);
@@ -360,6 +369,18 @@ jobs:
      openScreen(Settings.ACTION_DATE_SETTINGS);
      }
      @JavascriptInterface
+     public void schedule(String id, long when, String title, long interval) {
+     ReminderReceiver.schedule(getApplicationContext(), id, when, title, interval);
+     }
+     @JavascriptInterface
+     public void cancel(String id) {
+     ReminderReceiver.cancel(getApplicationContext(), id);
+     }
+     @JavascriptInterface
+     public void saveMissions(String json) {
+     getSharedPreferences("missoes", MODE_PRIVATE).edit().putString("lista", json).apply();
+     }
+     @JavascriptInterface
      public void openHomeSettings() {
      try {
      Intent i = new Intent(Settings.ACTION_HOME_SETTINGS);
@@ -369,6 +390,107 @@ jobs:
      }
      }
      }
+     }
+     __FIM__
+     cat > app/src/main/java/pt/nuno/launcher/ReminderReceiver.java <<'__FIM__'
+     package pt.nuno.launcher;
+
+     import android.app.AlarmManager;
+     import android.app.Notification;
+     import android.app.NotificationChannel;
+     import android.app.NotificationManager;
+     import android.app.PendingIntent;
+     import android.content.BroadcastReceiver;
+     import android.content.Context;
+     import android.content.Intent;
+
+     public class ReminderReceiver extends BroadcastReceiver {
+         static final String CANAL = "missoes";
+         static final long SEMANA = 7L * 24 * 3600 * 1000;
+
+         @Override
+         public void onReceive(Context ctx, Intent i) {
+             String id = i.getStringExtra("id");
+             String titulo = i.getStringExtra("title");
+             long quando = i.getLongExtra("when", 0);
+             long intervalo = i.getLongExtra("interval", 0);
+             if (id == null) return;
+             NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+             nm.createNotificationChannel(new NotificationChannel(CANAL, "Missões", NotificationManager.IMPORTANCE_HIGH));
+             Notification n = new Notification.Builder(ctx, CANAL)
+                     .setSmallIcon(android.R.drawable.ic_popup_reminder)
+                     .setContentTitle("Missão")
+                     .setContentText(titulo)
+                     .setAutoCancel(true)
+                     .build();
+             nm.notify(id.hashCode(), n);
+             if (intervalo > 0) {
+                 long proxima = quando + intervalo;
+                 while (proxima <= System.currentTimeMillis()) proxima += intervalo;
+                 schedule(ctx, id, proxima, titulo, intervalo);
+             }
+         }
+
+         static void schedule(Context ctx, String id, long quando, String titulo, long intervalo) {
+             AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, quando, pending(ctx, id, quando, titulo, intervalo));
+         }
+
+         static void cancel(Context ctx, String id) {
+             AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+             am.cancel(pending(ctx, id, 0, "", 0));
+         }
+
+         static PendingIntent pending(Context ctx, String id, long quando, String titulo, long intervalo) {
+             Intent i = new Intent(ctx, ReminderReceiver.class);
+             i.putExtra("id", id);
+             i.putExtra("when", quando);
+             i.putExtra("title", titulo);
+             i.putExtra("interval", intervalo);
+             return PendingIntent.getBroadcast(ctx, id.hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+         }
+     }
+     __FIM__
+     cat > app/src/main/java/pt/nuno/launcher/BootReceiver.java <<'__FIM__'
+     package pt.nuno.launcher;
+
+     import android.content.BroadcastReceiver;
+     import android.content.Context;
+     import android.content.Intent;
+     import org.json.JSONArray;
+     import org.json.JSONObject;
+     import java.util.Calendar;
+
+     public class BootReceiver extends BroadcastReceiver {
+         @Override
+         public void onReceive(Context ctx, Intent i) {
+             if (!Intent.ACTION_BOOT_COMPLETED.equals(i.getAction())) return;
+             try {
+                 String json = ctx.getSharedPreferences("missoes", Context.MODE_PRIVATE).getString("lista", "[]");
+                 JSONArray arr = new JSONArray(json);
+                 for (int k = 0; k < arr.length(); k++) {
+                     JSONObject o = arr.getJSONObject(k);
+                     long quando = proxima(o.getInt("d"), o.getString("h"));
+                     ReminderReceiver.schedule(ctx, o.getString("id"), quando, o.getString("n"), ReminderReceiver.SEMANA);
+                 }
+             } catch (Exception e) {
+             }
+         }
+
+         // d: 0 = domingo ... 6 = sábado (igual ao JavaScript); Calendar usa 1 = domingo
+         static long proxima(int d, String hora) {
+             String[] p = hora.split(":");
+             Calendar c = Calendar.getInstance();
+             c.set(Calendar.HOUR_OF_DAY, Integer.parseInt(p[0]));
+             c.set(Calendar.MINUTE, Integer.parseInt(p[1]));
+             c.set(Calendar.SECOND, 0);
+             c.set(Calendar.MILLISECOND, 0);
+             int alvo = d + 1;
+             int atual = c.get(Calendar.DAY_OF_WEEK);
+             c.add(Calendar.DAY_OF_MONTH, (alvo - atual + 7) % 7);
+             if (c.getTimeInMillis() <= System.currentTimeMillis()) c.add(Calendar.DAY_OF_MONTH, 7);
+             return c.getTimeInMillis();
+         }
      }
      __FIM__
      mkdir -p app/src/main/assets
@@ -541,6 +663,7 @@ jobs:
      hist: '<path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/><path d="M12 8v4l3 2"/>',
      gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
      chev: '<path d="m6 9 6 6 6-6"/>',
+     cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
      bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
      search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
      wifi: '<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10.5 10.5 0 0 1 14 0M8.5 16a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="19" r="1" fill="currentColor"/>'
@@ -788,6 +911,7 @@ jobs:
      { id: 'games', t: 'Jogos', i: 'pad' },
      { id: 'favs', t: 'Favoritos', i: 'star' },
      { id: 'recent', t: 'Recentes', i: 'hist' },
+     { id: 'missoes', t: 'Missões', i: 'cal' },
      { id: 'settings', t: 'Definições', i: 'gear' }
      ];
      function go(id) { view = id; LS.set('view', id); $('#main').scrollTop = 0; render(); }
@@ -854,6 +978,8 @@ jobs:
      } else if (view === 'recent') {
      m.append(sec('Recentes', 'hist'), prow(shows, true));
      m.append(sec('Apps abertas recentemente', 'hist'), RC.length ? grid(RC) : hint('Ainda não abriste nenhuma app a partir do launcher.'));
+     } else if (view === 'missoes') {
+     vistaMissoes(m);
      } else if (view === 'settings') {
      m.append(sec('Definições', 'gear'));
      m.append(btn('Definições do Android', 'Wi-Fi, ecrã, som, aplicações…', () => A ? A.openSettings() : toast('Só disponível no tablet')));
@@ -878,7 +1004,72 @@ jobs:
      const cb = $('#chrome');
      if (ch) { cb.hidden = false; longPress(cb, () => appMenu({ n: ch.n, p: ch.p }), () => open({ n: ch.n, p: ch.p })); cb.innerHTML = A ? '<img data-p="' + ch.p + '" alt="Chrome">' : 'C'; }
      else cb.hidden = true;
+     agendarMissoes();
      render();
+     }
+     const DIAS_NOME = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+     const ORDEM = [1,2,3,4,5,6,0];
+     let missoes = LS.get('miss', []);
+     const saveMissoes = () => { LS.set('miss', missoes); try { if (A && A.saveMissions) A.saveMissions(JSON.stringify(missoes)); } catch (e) {} };
+     function proximaVez(d, hora) {
+       const p = hora.split(':').map(Number);
+       const now = new Date();
+       const t = new Date(now);
+       t.setHours(p[0], p[1], 0, 0);
+       t.setDate(t.getDate() + ((d - t.getDay() + 7) % 7));
+       if (t <= now) t.setDate(t.getDate() + 7);
+       return t.getTime();
+     }
+     function agendarMissoes() {
+       if (!A || !A.schedule) return;
+       missoes.forEach(x => { try { A.schedule(x.id, proximaVez(x.d, x.h), x.n, 604800000); } catch (e) {} });
+     }
+     function apagarMissao(x) {
+       missoes = missoes.filter(y => y !== x); saveMissoes();
+       if (A && A.cancel) A.cancel(x.id);
+       render(); toast('Missão apagada');
+     }
+     function abrirMissao() {
+       modal(m => {
+         m.innerHTML = '<h3>Nova missão</h3>';
+         const inp = document.createElement('input'); inp.placeholder = 'Ex.: Ir buscar a encomenda'; inp.type = 'text'; m.appendChild(inp);
+         const sel = document.createElement('select');
+         sel.innerHTML = ORDEM.map(i => '<option value="' + i + '">' + DIAS_NOME[i] + '</option>').join('');
+         const hr = document.createElement('input'); hr.type = 'time'; hr.value = '09:00';
+         m.append(lab('Dia da semana'), sel, lab('Hora'), hr);
+         const r = document.createElement('div'); r.className = 'row2';
+         r.appendChild(mbtn('Guardar', () => {
+           const n = inp.value.trim();
+           if (!n || !hr.value) { toast('Escreve o nome e a hora'); return; }
+           missoes.push({ id: 'm' + Date.now(), n: n, d: +sel.value, h: hr.value });
+           saveMissoes(); agendarMissoes(); closeModal(); render(); toast('Missão guardada');
+         }));
+         r.appendChild(mbtn('Cancelar', closeModal));
+         m.appendChild(r);
+         setTimeout(() => inp.focus(), 80);
+       });
+     }
+     function vistaMissoes(m) {
+       m.append(sec('Missões', 'cal'));
+       m.append(btn('Nova missão', 'Escolhe o nome, o dia e a hora', abrirMissao));
+       if (!missoes.length) { m.append(hint('Ainda não tens missões. Cria uma, por exemplo, para quintas às 9h.')); return; }
+       ORDEM.forEach(d => {
+         const lista = missoes.filter(x => x.d === d).sort((a, b) => a.h.localeCompare(b.h));
+         if (!lista.length) return;
+         m.append(hint(DIAS_NOME[d]));
+         lista.forEach(x => {
+           const linha = document.createElement('div'); linha.className = 'res';
+           linha.innerHTML = '<div><b></b><span></span></div>';
+           linha.querySelector('b').textContent = x.n;
+           linha.querySelector('span').textContent = x.h + ' · todas as semanas';
+           linha.onclick = () => modal(mm => {
+             const h = document.createElement('h3'); h.textContent = x.n; mm.appendChild(h);
+             mm.appendChild(mbtn('Apagar missão', () => { closeModal(); apagarMissao(x); }, 'danger'));
+             mm.appendChild(mbtn('Cancelar', closeModal));
+           });
+           m.appendChild(linha);
+         });
+       });
      }
      window.refreshApps = loadApps;
      window.goHome = () => go('home');
@@ -1078,3 +1269,4 @@ jobs:
      tag_name: v${{ github.run_number }}
      name: Meu Launcher v${{ github.run_number }}
      files: app/build/outputs/apk/debug/app-debug.apk
+
