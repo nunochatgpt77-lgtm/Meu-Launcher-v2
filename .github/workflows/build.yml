@@ -729,6 +729,14 @@ jobs:
      .ia-in{display:flex;gap:10px;padding:12px;border-top:1px solid var(--line)}
      .ia-in input{flex:1;min-width:0;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#050d33;color:var(--text);font:16px system-ui,sans-serif;-webkit-user-select:text;user-select:text}
      .ia-send{width:auto;margin:0;padding:12px 20px;font-size:16px;border-radius:12px;border:0;background:var(--accent);color:#fff;font-weight:600}
+     .ia-bot{display:flex;align-items:center;justify-content:center;width:44px;height:44px;flex:0 0 auto;color:var(--accent)}
+     .ia-bot svg{animation:iabot 2.4s ease-in-out infinite}
+     .ia-bot .eye{animation:iablink 3.5s infinite;transform-box:fill-box;transform-origin:center}
+     .ia-bot .ant{animation:iaant 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:bottom}
+     @keyframes iabot{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+     @keyframes iablink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+     @keyframes iaant{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(12deg)}}
+     @media (prefers-reduced-motion: reduce){.ia-bot svg,.ia-bot .eye,.ia-bot .ant{animation:none}}
      </style>
      </head>
      <body>
@@ -1285,7 +1293,7 @@ jobs:
      function vistaIA(m) {
      const box = document.createElement('div'); box.className = 'ia-box';
      const top = document.createElement('div'); top.className = 'ia-h';
-     top.innerHTML = '<b>Assistente</b>';
+     top.innerHTML = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1"/><circle cx="9" cy="13" r="1.3" fill="currentColor"/><circle cx="15" cy="13" r="1.3" fill="currentColor"/><path d="M9 16.5h6"/></svg><b>Assistente</b>';
      const kb = document.createElement('button'); kb.className = 'btn ia-k'; kb.textContent = 'Chave'; kb.onclick = iaChaveModal;
      const ib = document.createElement('button'); ib.className = 'btn ia-k'; ib.textContent = 'Instruções'; ib.onclick = iaInstrucoesModal;
      top.append(kb, ib);
@@ -1296,7 +1304,9 @@ jobs:
      const inp = document.createElement('input'); inp.id = 'iaq'; inp.type = 'text'; inp.placeholder = 'Escreve a tua pergunta…';
      inp.onkeydown = e => { if (e.key === 'Enter') enviarIA(); };
      const env = document.createElement('button'); env.className = 'ia-send'; env.textContent = 'Enviar'; env.onclick = enviarIA;
-     row.append(inp, env);
+     const bot = document.createElement('span'); bot.className = 'ia-bot';
+     bot.innerHTML = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path class="ant" d="M12 8V4"/><circle class="ant" cx="12" cy="3" r="1" fill="currentColor"/><rect x="4" y="8" width="16" height="11" rx="3"/><circle class="eye" cx="9" cy="13" r="1.3" fill="currentColor"/><circle class="eye" cx="15" cy="13" r="1.3" fill="currentColor"/><path d="M9 16.5h6"/></svg>';
+     row.append(inp, bot, env);
      box.append(top, msgs, row);
      m.appendChild(box);
      msgs.scrollTop = msgs.scrollHeight;
