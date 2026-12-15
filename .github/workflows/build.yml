@@ -349,6 +349,10 @@ jobs:
      }
      }
      @JavascriptInterface
+     public void reiniciar() {
+     new Handler(Looper.getMainLooper()).post(new Runnable() { public void run() { MainActivity.this.recreate(); } });
+     }
+     @JavascriptInterface
      public void openSettings() {
      try {
      Intent i = new Intent(Settings.ACTION_SETTINGS);
@@ -1107,6 +1111,7 @@ jobs:
      m.append(btn('Chave TMDB', tkey() ? 'Guardada. Toca para alterar' : 'Necessária para as capas das séries', tmdbKeyModal));
      m.append(hint('Versão 9 do launcher (Wi-Fi, hora e cidades)'));
      m.append(btn('Repor favoritos', 'Volta à seleção inicial de apps', () => { favs = D.fav.map(find).filter(Boolean).map(a => a.p); LS.set('favs', favs); toast('Favoritos repostos'); render(); }));
+     m.append(btn('Reiniciar o launcher', 'Usa se a barra de baixo deixar de responder', () => A ? A.reiniciar() : toast('Só disponível no tablet')));
      const abre = u => A ? A.openUrl(u) : toast('Só disponível no tablet');
      m.append(sec('Instruções', 'chip'));
      m.append(hint('Chave da IA (para o Assistente)'));
