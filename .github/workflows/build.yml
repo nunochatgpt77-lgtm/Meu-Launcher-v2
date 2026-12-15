@@ -151,6 +151,8 @@ jobs:
      import java.util.Map;
      public class MainActivity extends Activity {
      private WebView web;
+     private WebView amigo;
+     private boolean amigoCarregado = false;
      private final Map<String, String> iconCache = new HashMap<>();
      private boolean okHeld = false;
      private boolean okLong = false;
@@ -202,7 +204,17 @@ jobs:
      super.onCreate(savedInstanceState);
      web = new WebView(this);
      web.setBackgroundColor(0xFF050A22);
-     setContentView(web);
+     android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
+     frame.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1));
+     amigo = new WebView(this);
+     amigo.setBackgroundColor(0xFF050A22);
+     amigo.setVisibility(View.GONE);
+     WebSettings sa = amigo.getSettings();
+     sa.setJavaScriptEnabled(true);
+     sa.setDomStorageEnabled(true);
+     amigo.setWebViewClient(new WebViewClient());
+     frame.addView(amigo, new android.widget.FrameLayout.LayoutParams(-1, -1));
+     setContentView(frame);
      web.requestFocus();
      getWindow().setStatusBarColor(0xFF050A22);
      getWindow().setNavigationBarColor(0xFF050A22);
@@ -234,6 +246,7 @@ jobs:
      super.onNewIntent(intent);
      // Carregar no botão Início volta ao ecrã principal do launcher
      if (intent != null && intent.hasCategory(Intent.CATEGORY_HOME)) {
+     fecharAmigo();
      web.evaluateJavascript("window.goHome && goHome()", null);
      }
      }
@@ -250,8 +263,12 @@ jobs:
      }
      @Override
      public void onBackPressed() {
+     if (amigo != null && amigo.getVisibility() == View.VISIBLE) { fecharAmigo(); return; }
      // Um launcher não deve fechar com o botão Voltar
      web.evaluateJavascript("window.onBack && onBack()", null);
+     }
+     private void fecharAmigo() {
+     if (amigo != null) amigo.setVisibility(View.GONE);
      }
      private class Bridge {
      @JavascriptInterface
@@ -390,6 +407,18 @@ jobs:
      @JavascriptInterface
      public void saveMissions(String json) {
      getSharedPreferences("missoes", MODE_PRIVATE).edit().putString("lista", json).apply();
+     }
+     @JavascriptInterface
+     public void openAmigo() {
+     runOnUiThread(() -> {
+     if (!amigoCarregado) { amigo.loadUrl("https://amigo-ai-2395.ai.studio"); amigoCarregado = true; }
+     amigo.setVisibility(View.VISIBLE);
+     amigo.requestFocus();
+     });
+     }
+     @JavascriptInterface
+     public void closeAmigo() {
+     runOnUiThread(() -> fecharAmigo());
      }
      @JavascriptInterface
      public void openHomeSettings() {
@@ -756,7 +785,8 @@ jobs:
      { n: 'Claude', m: /^claude$/i, c: '#d9774f', u: 'https://claude.ai' },
      { n: 'Perplexity', m: /perplexity/i, c: '#1f8a8a', u: 'https://www.perplexity.ai' },
      { n: 'Grok', m: /^grok$/i, c: '#333', u: 'https://grok.com' },
-     { n: 'Alexa', m: /^alexa$/i, c: '#00caff', u: 'https://alexa.amazon.com' }
+     { n: 'Alexa', m: /^alexa$/i, c: '#00caff', u: 'https://alexa.amazon.com' },
+     { n: 'Amigo ai', m: /^amigo/i, c: '#1a4fd6', u: 'https://amigo-ai-2395.ai.studio', amigo: true }
      ],
      shortcuts: [
      { n: 'Chrome', m: /^(google )?chrome$/i, c: '#4285f4', u: 'https://www.google.com' },
@@ -770,7 +800,7 @@ jobs:
      ];
      let apps = [], favs = null, recent = LS.get('recent', []), view = LS.get('view', 'home'), openG = { ia: true };
      const find = re => apps.find(a => re.test(a.n));
-     const res = d => { const a = find(d.m); return a ? { n: a.n, p: a.p, c: d.c } : { n: d.n, u: d.u, c: d.c }; };
+     const res = d => { const a = find(d.m); return a ? { n: a.n, p: a.p, c: d.c, amigo: d.amigo } : { n: d.n, u: d.u, c: d.c, amigo: d.amigo }; };
      const byPkg = p => apps.find(a => a.p === p);
      const toObj = a => ({ n: a.n, p: a.p });
      function toast(t) {
@@ -778,6 +808,7 @@ jobs:
      clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2200);
      }
      function open(o) {
+     if (o.amigo) { if (A && A.openAmigo) A.openAmigo(); else window.open(o.u, '_blank'); return; }
      if (o.go) { go(o.go); return; }
      if (o.p) {
      recent = [o.p].concat(recent.filter(x => x !== o.p)).slice(0, 12); LS.set('recent', recent);
