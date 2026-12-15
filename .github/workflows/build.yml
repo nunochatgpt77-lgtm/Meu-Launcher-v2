@@ -808,7 +808,7 @@ jobs:
      { n: 'Netflix', p: 'mock.netflix' }, { n: 'YouTube', p: 'mock.yt' }, { n: 'Spotify', p: 'mock.sp' },
      { n: 'Jogo Exemplo', p: 'mock.game', g: true }, { n: 'Calculadora', p: 'mock.calc' }
      ];
-     let apps = [], favs = null, recent = LS.get('recent', []), view = LS.get('view', 'home'), openG = { ia: true };
+     let apps = [], favs = null, recent = LS.get('recent', []), view = 'home', openG = { ia: false };
      const find = re => apps.find(a => re.test(a.n));
      const res = d => { const a = find(d.m); return a ? { n: a.n, p: a.p, c: d.c, amigo: d.amigo } : { n: d.n, u: d.u, c: d.c, amigo: d.amigo }; };
      const byPkg = p => apps.find(a => a.p === p);
