@@ -1266,12 +1266,23 @@ jobs:
      render();
      setTimeout(() => { const i2 = $('#iaq'); if (i2) i2.focus(); }, 60);
      }
+     function iaInstrucoesModal() {
+     const abre = u => A ? A.openUrl(u) : toast('Só disponível no tablet');
+     modal(m => {
+     m.innerHTML = '<h3>Instruções</h3>';
+     const t = (x) => { const p = document.createElement('p'); p.className = 'hint'; p.textContent = x; return p; };
+     m.append(t('Chave da IA (para o Assistente)'), t('1. Entra no Google AI Studio com a tua conta Google.'), t('2. Carrega em "Create API key".'), t('3. Copia a chave e cola-a com o botão Chave.'), mbtn('Google AI Studio', () => abre('https://aistudio.google.com/apikey')));
+     m.append(t('Chave dos filmes (TMDB)'), t('1. Cria uma conta gratuita em themoviedb.org.'), t('2. Vai a Definições → API e pede uma chave de programador.'), t('3. Cola a chave em Definições → Chave TMDB.'), mbtn('TMDB', () => abre('https://www.themoviedb.org/settings/api')));
+     m.append(mbtn('Fechar', closeModal));
+     });
+     }
      function vistaIA(m) {
      const box = document.createElement('div'); box.className = 'ia-box';
      const top = document.createElement('div'); top.className = 'ia-h';
      top.innerHTML = '<b>Assistente</b>';
      const kb = document.createElement('button'); kb.className = 'btn ia-k'; kb.textContent = 'Chave'; kb.onclick = iaChaveModal;
-     top.appendChild(kb);
+     const ib = document.createElement('button'); ib.className = 'btn ia-k'; ib.textContent = 'Instruções'; ib.onclick = iaInstrucoesModal;
+     top.append(kb, ib);
      const msgs = document.createElement('div'); msgs.className = 'ia-msgs';
      if (!iaMsgs.length) msgs.innerHTML = iaKey() ? '<p class="hint">Escreve uma duvida sobre o launcher em baixo.</p>' : '<p class="hint">Ainda nao tens chave. Carrega em Chave (em cima) e segue os passos: cria a chave no Google AI Studio e cola-a aqui.</p>';
      iaMsgs.forEach(x => { const d = document.createElement('div'); d.className = 'ia-m ' + x.r; d.textContent = x.t; msgs.appendChild(d); });
