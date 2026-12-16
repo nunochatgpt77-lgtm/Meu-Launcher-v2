@@ -667,6 +667,9 @@ jobs:
      .add .ic{font-size:52px;font-weight:300;color:var(--mute)}
      .hint{color:var(--mute);font-size:15px;padding:4px 6px 10px;line-height:1.4}
      .btn{display:block;width:min(520px,100%);text-align:left;margin:0 0 12px 6px;padding:16px 18px;border-radius:14px;border:1px solid var(--line);background:var(--tile);color:var(--text);font:600 18px system-ui,Roboto,sans-serif}
+     .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 12px;max-width:min(900px,100%)}
+     .grid2 .btn{width:100%;margin:0}
+     @media (max-width:560px){.grid2{grid-template-columns:1fr}}
      .btn small{display:block;font-weight:400;color:var(--mute);font-size:14px;margin-top:4px}
      .btn:active,.btn:focus{border-color:var(--glow);outline:none}
      #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#0e1d5a;border:1px solid var(--line);padding:10px 20px;border-radius:999px;opacity:0;transition:opacity .2s;pointer-events:none;font-size:15px;z-index:9}
@@ -1118,12 +1121,13 @@ jobs:
      vistaMissoes(m);
      } else if (view === 'settings') {
      m.append(sec('Definições', 'gear'));
-     m.append(btn('Definições do Android', 'Wi-Fi, ecrã, som, aplicações…', () => A ? A.openSettings() : toast('Só disponível no tablet')));
-     if (!TV) m.append(btn('Launcher predefinido', 'Escolher qual o ecrã inicial do tablet', () => A ? A.openHomeSettings() : toast('Só disponível no tablet')));
-     m.append(btn('Chave TMDB', tkey() ? 'Guardada. Toca para alterar' : 'Necessária para as capas das séries', tmdbKeyModal));
+     const gr = document.createElement('div'); gr.className = 'grid2'; m.append(gr);
+     gr.append(btn('Definições do Android', 'Wi-Fi, ecrã, som, aplicações…', () => A ? A.openSettings() : toast('Só disponível no tablet')));
+     if (!TV) gr.append(btn('Launcher predefinido', 'Escolher qual o ecrã inicial do tablet', () => A ? A.openHomeSettings() : toast('Só disponível no tablet')));
+     gr.append(btn('Chave TMDB', tkey() ? 'Guardada. Toca para alterar' : 'Necessária para as capas das séries', tmdbKeyModal));
      m.append(hint('Versão 9 do launcher (Wi-Fi, hora e cidades)'));
-     m.append(btn('Repor favoritos', 'Volta à seleção inicial de apps', () => { favs = D.fav.map(find).filter(Boolean).map(a => a.p); LS.set('favs', favs); toast('Favoritos repostos'); render(); }));
-     m.append(btn('Reiniciar o launcher', 'Usa se a barra de baixo deixar de responder', () => A ? A.reiniciar() : toast('Só disponível no tablet')));
+     gr.append(btn('Repor favoritos', 'Volta à seleção inicial de apps', () => { favs = D.fav.map(find).filter(Boolean).map(a => a.p); LS.set('favs', favs); toast('Favoritos repostos'); render(); }));
+     gr.append(btn('Reiniciar o launcher', 'Usa se a barra de baixo deixar de responder', () => A ? A.reiniciar() : toast('Só disponível no tablet')));
      const abre = u => A ? A.openUrl(u) : toast('Só disponível no tablet');
      m.append(sec('Instruções', 'chip'));
      m.append(hint('Chave da IA (para o Assistente)'));
