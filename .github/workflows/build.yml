@@ -401,6 +401,25 @@ jobs:
      openScreen("android.settings.CAST_SETTINGS");
      }
      @JavascriptInterface
+     public void buscarRss(final String id, final String url) {
+     new Thread(new Runnable() { public void run() {
+     String out = "";
+     try {
+     java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+     c.setConnectTimeout(8000); c.setReadTimeout(8000);
+     c.setRequestProperty("User-Agent", "Mozilla/5.0");
+     java.io.InputStream in = c.getInputStream();
+     java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+     byte[] buf = new byte[8192]; int n;
+     while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+     in.close();
+     out = bo.toString("UTF-8");
+     } catch (Exception e) { out = ""; }
+     final String js = "window.onRss && onRss(" + JSONObject.quote(id) + "," + JSONObject.quote(out) + ")";
+     new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { public void run() { web.evaluateJavascript(js, null); } });
+     } }).start();
+     }
+     @JavascriptInterface
      public void openDateSettings() {
      openScreen(Settings.ACTION_DATE_SETTINGS);
      }
@@ -796,6 +815,7 @@ jobs:
      };
      const ICONS = {
      home: '<path d="M3 11.5 12 4l9 7.5V21h-6v-6H9v6H3z"/>',
+     news: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/>',
      monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
      chip: '<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/><text x="12" y="15.3" font-size="7" text-anchor="middle" fill="currentColor" stroke="none" font-weight="700">AI</text>',
      grid: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>',
@@ -1048,6 +1068,7 @@ jobs:
      const NAV = [
      { id: 'home', t: 'Início', i: 'home' },
      { id: 'missoes', t: 'Missões', i: 'cal' },
+     { id: 'noticias', t: 'Notícias', i: 'news' },
      { id: 'meuia', t: 'Assistente', i: 'chip' },
      { id: 'ia', t: 'IA', i: 'chip', sub: () => D.ai.map(res) },
      { id: 'stream', t: 'Streaming', i: 'monitor', sub: () => D.stream.map(res) },
@@ -1124,6 +1145,8 @@ jobs:
      m.append(sec('Apps abertas recentemente', 'hist'), RC.length ? grid(RC) : hint('Ainda não abriste nenhuma app a partir do launcher.'));
      } else if (view === 'meuia') {
      vistaIA(m);
+     } else if (view === 'noticias') {
+     vistaNoticias(m);
      } else if (view === 'missoes') {
      vistaMissoes(m);
      } else if (view === 'settings') {
@@ -1268,6 +1291,49 @@ jobs:
            m.appendChild(linha);
          });
        });
+     }
+     const RSS = {};
+     window.onRss = (id, xml) => { RSS[id] = { xml: xml || '' }; if (view === 'noticias') render(); };
+     function parseRss(xml) {
+     try {
+     const doc = new DOMParser().parseFromString(xml, 'text/xml');
+     return Array.from(doc.querySelectorAll('item')).slice(0, 15).map(it => ({
+     t: (it.querySelector('title') || {}).textContent || '',
+     u: (it.querySelector('link') || {}).textContent || '',
+     d: (it.querySelector('pubDate') || {}).textContent || '',
+     s: (it.querySelector('source') || {}).textContent || ''
+     }));
+     } catch (e) { return []; }
+     }
+     function vistaNoticias(m) {
+     const feeds = [
+     ['pt', 'Principais notícias', 'https://news.google.com/rss?hl=pt-PT&gl=PT&ceid=PT:pt'],
+     ['tec', 'Tecnologia', 'https://news.google.com/rss/search?q=tecnologia&hl=pt-PT&gl=PT&ceid=PT:pt'],
+     ['android', 'Android', 'https://news.google.com/rss/search?q=android&hl=pt-PT&gl=PT&ceid=PT:pt']
+     ];
+     m.append(sec('Notícias', 'news'));
+     m.append(btn('Atualizar notícias', 'Carrega de novo as últimas notícias', () => { feeds.forEach(f => delete RSS[f[0]]); render(); }));
+     feeds.forEach(([id, titulo, url]) => {
+     m.append(sec(titulo));
+     const c = RSS[id];
+     if (!c) {
+     RSS[id] = { loading: true };
+     if (A && A.buscarRss) A.buscarRss(id, url);
+     m.append(hint(A ? 'A carregar…' : 'Só disponível no tablet'));
+     return;
+     }
+     if (c.loading) { m.append(hint('A carregar…')); return; }
+     const itens = parseRss(c.xml);
+     if (!itens.length) { m.append(hint('Não consegui carregar estas notícias. Carrega em Atualizar.')); return; }
+     itens.forEach(it => {
+     const linha = document.createElement('div'); linha.className = 'res';
+     linha.innerHTML = '<div><b></b><span></span></div>';
+     linha.querySelector('b').textContent = it.t;
+     linha.querySelector('span').textContent = (it.s ? it.s + ' · ' : '') + it.d;
+     linha.onclick = () => { if (A) A.openUrl(it.u); };
+     m.append(linha);
+     });
+     });
      }
      const IA_MODELO_PADRAO = '';
      let iaMsgs = [];
