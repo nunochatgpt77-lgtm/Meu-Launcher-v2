@@ -397,6 +397,10 @@ jobs:
      openScreen(Settings.ACTION_WIFI_SETTINGS);
      }
      @JavascriptInterface
+     public void openCast() {
+     openScreen("android.settings.CAST_SETTINGS");
+     }
+     @JavascriptInterface
      public void openDateSettings() {
      openScreen(Settings.ACTION_DATE_SETTINGS);
      }
@@ -732,6 +736,8 @@ jobs:
      .hb{cursor:pointer;border-radius:12px;padding:2px 6px;margin:-2px -6px;touch-action:manipulation}
      .hb:active{background:var(--tile)}
      #wifi{width:30px;height:30px;position:relative;top:-2px}
+     #cast{width:30px;height:30px;position:relative;top:-2px}
+     #cast svg{width:30px;height:30px}
      body.tv .hb.tvf{box-shadow:0 0 0 3px #fff,0 0 18px var(--glow)}
      .ia-box{display:flex;flex-direction:column;height:calc(100vh - 190px);min-height:340px;background:var(--tile);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35);margin:6px 6px 0;max-width:820px}
      .ia-h{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line);font-size:18px}
@@ -768,6 +774,7 @@ jobs:
      <div class="sep"></div>
      <div class="wx hb" id="wx" role="button" tabindex="0" aria-label="Escolher cidade"></div>
      <div class="sep"></div>
+     <button class="ib" id="cast" aria-label="Transmitir para a televisão"></button>
      <button class="ib" id="wifi" aria-label="Redes Wi-Fi"></button>
      <button class="ib" id="chrome" aria-label="Chrome" hidden></button>
      <button class="ib" id="gear" aria-label="Definições"></button>
@@ -1436,6 +1443,8 @@ jobs:
      }
      $('#wx').onclick = cityModal;
      $('#clock').onclick = () => A ? A.openDateSettings() : toast('Só disponível no tablet');
+     $('#cast').onclick = () => A ? A.openCast() : toast('Só disponível no tablet');
+     $('#cast').innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 16.1A5.9 5.9 0 0 1 7.9 22"/><path d="M2 12.05A9.95 9.95 0 0 1 11.95 22"/><path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M2 20h.01"/></svg>';
      $('#wifi').onclick = () => A ? A.openWifi() : toast('Só disponível no tablet');
      $('#wifi').innerHTML = svg('wifi');
      $('#wifi svg').style.cssText = 'width:30px;height:30px';
