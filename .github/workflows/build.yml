@@ -349,10 +349,6 @@ jobs:
      }
      }
      @JavascriptInterface
-     public void reiniciar() {
-     new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { public void run() { MainActivity.this.recreate(); } });
-     }
-     @JavascriptInterface
      public void openSettings() {
      try {
      Intent i = new Intent(Settings.ACTION_SETTINGS);
@@ -1163,8 +1159,7 @@ jobs:
      gr.append(btn('Chave TMDB', tkey() ? 'Guardada. Toca para alterar' : 'Necessária para as capas das séries', tmdbKeyModal));
      m.append(hint('Versão 9 do launcher (Wi-Fi, hora e cidades)'));
      gr.append(btn('Repor favoritos', 'Volta à seleção inicial de apps', () => { favs = D.fav.map(find).filter(Boolean).map(a => a.p); LS.set('favs', favs); toast('Favoritos repostos'); render(); }));
-     gr.append(btn('Reiniciar o launcher', 'Usa se a barra de baixo deixar de responder', () => A ? A.reiniciar() : toast('Só disponível no tablet')));
-     const abre = u => A ? A.openUrl(u) : toast('Só disponível no tablet');
+      const abre = u => A ? A.openUrl(u) : toast('Só disponível no tablet');
      m.append(sec('Instruções', 'chip'));
      m.append(hint('Chave da IA (para o Assistente)'));
      m.append(hint('1. Entra no Google AI Studio com a tua conta Google.'));
@@ -1351,7 +1346,7 @@ jobs:
      'Missoes: no separador Missoes carrega em Nova missao, escreve o nome, escolhe o dia da semana e a hora (hora e minutos nas listas). A missao repete-se todas as semanas, aparece como notificacao e como cartao no centro do ecra. Para isso funcionar, o tablet precisa de permissao para alarmes exatos e para aparecer por cima de outras apps.',
      'Wi-Fi: o icone do Wi-Fi abre as redes Wi-Fi. Transmitir: o icone do ecra com ondinhas, no topo, abre as opcoes de transmissao do Android; escolhes a televisao ou o Xiaomi TV Stick da lista (tem de estar na mesma rede Wi-Fi e ter a transmissao ativa). Relogio: ao tocar na hora abres as definicoes de data e hora. Meteorologia: toca na cidade para escolher outra; ha um botao para voltar a Castro Marim.',
      'Missoes: alem de repetir todas as semanas, podes escolher Data unica (dia, mes e ano) para uma missao que acontece so uma vez, como 11 de janeiro. Depois de disparar, a missao desaparece sozinha da lista.',
-     'Definicoes: tem os botoes Definicoes do Android, Launcher predefinido, Chave TMDB, Repor favoritos e Reiniciar o launcher (reinicia a janela do launcher sem trocar de launcher, util se a barra de baixo deixar de responder). As instrucoes para as chaves estao no fim.',
+     'Definicoes: tem os botoes Definicoes do Android, Launcher predefinido, Chave TMDB e Repor favoritos. As instrucoes para as chaves estao no fim.',
      'Favoritos e apps: mantem o dedo (ou o OK no comando) numa app para abrir o menu com as opcoes. Em Aplicacoes encontras todas as apps instaladas.',
      'Se nao souberes a resposta sobre o launcher, diz isso e sugere ver o separador Instrucoes. Nao inventes funcionalidades que o launcher nao tem.'
      ].join('\n');
@@ -1375,7 +1370,7 @@ jobs:
      if (!r.ok || j.error) throw new Error((j.error && j.error.message) || ('erro ' + r.status));
      const lista = (j.models || []).filter(x => (x.supportedGenerationMethods || []).indexOf('generateContent') >= 0).map(x => x.name.replace('models/', ''));
      const flash = lista.filter(n => /gemini/.test(n) && /flash/.test(n) && !/preview|exp|tts|image|live|embed/.test(n));
-     const escolhido = flash.find(n => /lite/.test(n)) || flash[0] || lista.find(n => /gemini/.test(n));
+     const escolhido = flash.find(n => !/lite/.test(n)) || flash[0] || lista.find(n => /gemini/.test(n));
      if (!escolhido) throw new Error('nenhum modelo disponível para esta chave');
      LS.set('geminiModel', escolhido);
      return escolhido;
