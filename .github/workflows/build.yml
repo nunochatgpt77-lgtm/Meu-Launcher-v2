@@ -1379,7 +1379,7 @@ jobs:
      const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(modelo) + ':generateContent?key=' + encodeURIComponent(iaKey());
      const contents = iaMsgs.filter(x => !x.temp).map(x => ({ role: x.r === 'u' ? 'user' : 'model', parts: [{ text: x.t }] }));
      for (let t = 0; t < 2; t++) {
-     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ systemInstruction: { parts: [{ text: IA_GUIA }] }, contents: contents }), signal: (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(30000) : undefined });
+     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ systemInstruction: { parts: [{ text: IA_GUIA }] }, contents: contents }), signal: (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(60000) : undefined });
      const j = await r.json();
      if ((r.status === 503 || r.status === 429) && t < 1) { await new Promise(res => setTimeout(res, 3000)); continue; }
      if (!r.ok || j.error) throw new Error((j.error && j.error.message) || ('erro ' + r.status));
@@ -1394,7 +1394,8 @@ jobs:
      if (!r.ok || j.error) throw new Error((j.error && j.error.message) || ('erro ' + r.status));
      const lista = (j.models || []).filter(x => (x.supportedGenerationMethods || []).indexOf('generateContent') >= 0).map(x => x.name.replace('models/', ''));
      const flash = lista.filter(n => /gemini/.test(n) && /flash/.test(n) && !/preview|exp|tts|image|live|embed/.test(n));
-     const ordem = flash.filter(n => !/lite/.test(n)).concat(flash.filter(n => /lite/.test(n))).slice(0, 3);
+     const pro = lista.filter(n => /gemini/.test(n) && /pro/.test(n) && !/preview|exp|tts|image|live|embed/.test(n));
+     const ordem = pro.concat(flash.filter(n => !/lite/.test(n))).concat(flash.filter(n => /lite/.test(n))).slice(0, 3);
      if (!ordem.length) throw new Error('nenhum modelo disponível para esta chave');
      let erro = null;
      for (const m of ordem) {
