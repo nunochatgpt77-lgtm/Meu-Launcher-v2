@@ -1189,11 +1189,11 @@ jobs:
      gr.append(btn('Repor favoritos', 'Volta à seleção inicial de apps', () => { favs = D.fav.map(find).filter(Boolean).map(a => a.p); LS.set('favs', favs); toast('Favoritos repostos'); render(); }));
       const abre = u => A ? A.openUrl(u) : toast('Só disponível no tablet');
      m.append(sec('Instruções', 'chip'));
-     m.append(hint('Chave da IA (Groq, para o Assistente)'));
-     m.append(hint('1. Cria uma conta gratuita em console.groq.com.'));
+     m.append(hint('Chave da IA (OpenRouter, para o Assistente)'));
+     m.append(hint('1. Cria uma conta gratuita em openrouter.ai.'));
      m.append(hint('2. Vai a API Keys e carrega em "Create API Key".'));
-     m.append(hint('3. Copia a chave (começa por gsk_) e cola-a no botão "Chave" do Assistente.'));
-     m.append(btn('Groq Console', 'Criar a chave da IA (gratuita)', () => abre('https://console.groq.com/keys')));
+     m.append(hint('3. Copia a chave (começa por sk-or-) e cola-a no botão "Chave" do Assistente.'));
+     m.append(btn('OpenRouter', 'Criar a chave da IA (gratuita)', () => abre('https://openrouter.ai/keys')));
      m.append(hint('Chave dos filmes (TMDB)'));
      m.append(hint('1. Cria uma conta gratuita em themoviedb.org.'));
      m.append(hint('2. Vai a Definições → API e pede uma chave de programador (aceita os termos).'));
@@ -1370,7 +1370,7 @@ jobs:
      'Es o assistente de duvidas do Meu Launcher, um launcher Android para tablet feito pelo Nuno. Responde apenas a duvidas sobre o launcher. Se perguntarem outra coisa, diz que so ajudas com o launcher. Responde sempre em portugues de Portugal, de forma simples e com passos numerados. Trata o utilizador por tu.',
      'Separadores do launcher: Inicio (relogio e meteorologia), Missoes (lembretes semanais), Assistente (este chat), IA (ChatGPT, Gemini, Copilot, Claude, Perplexity, Grok, Alexa e Amigo ai), Streaming (Prime Video, Disney+, SkyShowtime), Aplicacoes, Filmes e Series, Jogos, Favoritos, Recentes, Definicoes (com as instrucoes para as chaves).',
      'Capas dos filmes e series: precisam da chave TMDB. Passo a passo: 1) Cria uma conta gratuita em themoviedb.org. 2) Vai a Definicoes do TMDB (api) e pede uma chave de programador. 3) Copia a API Key ou o Token de Leitura. 4) No launcher abre Definicoes e carrega em Chave TMDB, cola a chave e guarda. 5) Abre Filmes e Series e as capas aparecem. Se a chave estiver em falta, o launcher pede-a automaticamente. Se aparecer chave invalida, confirma que copiaste a chave toda, sem espacos. O separador Instrucoes tem os botoes com os sites.',
-     'Chave da IA (este chat): cria uma conta gratuita em console.groq.com, vai a API Keys, carrega em Create API Key e cola a chave com o botao Chave no Assistente. A chave fica guardada so no tablet.',
+     'Chave da IA (este chat): cria uma conta gratuita em openrouter.ai, vai a Keys, carrega em Create API Key e cola a chave com o botao Chave no Assistente. A chave fica guardada so no tablet.',
      'Missoes: no separador Missoes carrega em Nova missao, escreve o nome, escolhe o dia da semana e a hora (hora e minutos nas listas). A missao repete-se todas as semanas, aparece como notificacao e como cartao no centro do ecra. Para isso funcionar, o tablet precisa de permissao para alarmes exatos e para aparecer por cima de outras apps.',
      'Wi-Fi: o icone do Wi-Fi abre as redes Wi-Fi. Transmitir: o icone do ecra com ondinhas, no topo, abre as opcoes de transmissao do Android; escolhes a televisao ou o Xiaomi TV Stick da lista (tem de estar na mesma rede Wi-Fi e ter a transmissao ativa). Relogio: ao tocar na hora abres as definicoes de data e hora. Meteorologia: toca na cidade para escolher outra; ha um botao para voltar a Castro Marim.',
      'Missoes: alem de repetir todas as semanas, podes escolher Data unica (dia, mes e ano) para uma missao que acontece so uma vez, como 11 de janeiro. Depois de disparar, a missao desaparece sozinha da lista.',
@@ -1381,7 +1381,7 @@ jobs:
      const iaKey = () => LS.get('groqKey', '');
      function iaChaveModal() {
      modal(m => {
-     m.innerHTML = '<h3>Chave da IA</h3><p class="hint">Cria uma chave gratuita em console.groq.com (API Keys) e cola-a aqui.</p>';
+     m.innerHTML = '<h3>Chave da IA</h3><p class="hint">Cria uma chave gratuita em openrouter.ai (Keys) e cola-a aqui.</p>';
      const k = document.createElement('input'); k.placeholder = 'Cola aqui a chave'; k.type = 'text'; k.value = iaKey(); m.appendChild(k);
      const r = document.createElement('div'); r.className = 'row2';
      r.appendChild(mbtn('Guardar', () => { LS.set('groqKey', k.value.trim()); closeModal(); toast('Chave guardada'); }));
@@ -1405,7 +1405,7 @@ jobs:
      const mensagens = [{ role: 'system', content: IA_GUIA }].concat(iaMsgs.filter(x => !x.temp).map(x => ({ role: x.r === 'u' ? 'user' : 'assistant', content: x.t })));
      const body = JSON.stringify({ model: modelo, messages: mensagens });
      for (let t = 0; t < 2; t++) {
-     const r = await iaPedir('https://api.groq.com/openai/v1/chat/completions', body, 'POST');
+     const r = await iaPedir('https://openrouter.ai/api/v1/chat/completions', body, 'POST');
      const j = iaJson(r);
      if ((r.code === 503 || r.code === 429) && t < 1) { await new Promise(res => setTimeout(res, 3000)); continue; }
      if (r.code >= 400 || j.error) throw new Error(iaErro(r, j));
@@ -1415,11 +1415,11 @@ jobs:
      throw new Error('sem resposta');
      }
      async function perguntarIA() {
-     const r = await iaPedir('https://api.groq.com/openai/v1/models');
+     const r = await iaPedir('https://openrouter.ai/api/v1/models');
      const j = iaJson(r);
      if (r.code >= 400 || j.error) throw new Error(iaErro(r, j));
-     const ids = (j.data || []).map(x => x.id).filter(n => !/whisper|guard|tts|embed|vision|distil|prompt/i.test(n));
-     const ordem = ids.filter(n => /llama/i.test(n) && /70b|versatile/i.test(n)).concat(ids.filter(n => /llama|gemma|qwen|mixtral/i.test(n))).concat(ids).filter((n, i, a) => a.indexOf(n) === i).slice(0, 3);
+     const ids = (j.data || []).map(x => x.id).filter(n => /:free$/.test(n) && !/vision|embed|tts|whisper|guard/i.test(n));
+     const ordem = ids.filter(n => /llama.*70b|llama-3\.3/i.test(n)).concat(ids.filter(n => /llama|gemma|qwen|deepseek|mistral/i.test(n))).concat(ids).filter((n, i, a) => a.indexOf(n) === i).slice(0, 3);
      if (!ordem.length) throw new Error('nenhum modelo disponivel para esta chave');
      let erro = null;
      for (const m of ordem) {
@@ -1448,7 +1448,7 @@ jobs:
      modal(m => {
      m.innerHTML = '<h3>Instruções</h3>';
      const t = (x) => { const p = document.createElement('p'); p.className = 'hint'; p.textContent = x; return p; };
-     m.append(t('Chave da IA (Groq, para o Assistente)'), t('1. Cria uma conta gratuita em console.groq.com.'), t('2. Vai a API Keys e carrega em "Create API Key".'), t('3. Copia a chave e cola-a com o botão Chave.'), mbtn('Groq Console', () => abre('https://console.groq.com/keys')));
+     m.append(t('Chave da IA (OpenRouter, para o Assistente)'), t('1. Cria uma conta gratuita em openrouter.ai.'), t('2. Vai a API Keys e carrega em "Create API Key".'), t('3. Copia a chave e cola-a com o botão Chave.'), mbtn('OpenRouter', () => abre('https://openrouter.ai/keys')));
      m.append(t('Chave dos filmes (TMDB)'), t('1. Cria uma conta gratuita em themoviedb.org.'), t('2. Vai a Definições → API e pede uma chave de programador.'), t('3. Cola a chave em Definições → Chave TMDB.'), mbtn('TMDB', () => abre('https://www.themoviedb.org/settings/api')));
      m.append(mbtn('Fechar', closeModal));
      });
@@ -1461,7 +1461,7 @@ jobs:
      const ib = document.createElement('button'); ib.className = 'btn ia-k'; ib.textContent = 'Instruções'; ib.onclick = iaInstrucoesModal;
      top.append(kb, ib);
      const msgs = document.createElement('div'); msgs.className = 'ia-msgs';
-     if (!iaMsgs.length) msgs.innerHTML = iaKey() ? '<p class="hint">Escreve uma duvida sobre o launcher em baixo.</p>' : '<p class="hint">Ainda nao tens chave. Carrega em Chave (em cima) e segue os passos: cria a chave no Groq (console.groq.com) e cola-a aqui.</p>';
+     if (!iaMsgs.length) msgs.innerHTML = iaKey() ? '<p class="hint">Escreve uma duvida sobre o launcher em baixo.</p>' : '<p class="hint">Ainda nao tens chave. Carrega em Chave (em cima) e segue os passos: cria a chave no OpenRouter (openrouter.ai) e cola-a aqui.</p>';
      iaMsgs.forEach(x => { const d = document.createElement('div'); d.className = 'ia-m ' + x.r; d.textContent = x.t; msgs.appendChild(d); });
      const row = document.createElement('div'); row.className = 'ia-in';
      const inp = document.createElement('input'); inp.id = 'iaq'; inp.type = 'text'; inp.placeholder = 'Escreve a tua pergunta…';
