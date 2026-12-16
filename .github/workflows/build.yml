@@ -861,12 +861,12 @@ jobs:
      const D = {
      stream: [
      { n: 'Netflix', m: /netflix/i, c: '#e50914', u: 'https://www.netflix.com' },
-     { n: 'Prime Video', m: /prime video/i, c: '#1399ff', u: 'https://www.primevideo.com' },
      { n: 'Disney+', m: /disney/i, c: '#113ccf', u: 'https://www.disneyplus.com' },
-     { n: 'Max', m: /^(hbo )?max$/i, c: '#002be7', u: 'https://www.max.com' },
+     { n: 'SkyShowtime', m: /skyshowtime/i, c: '#5b2a8c', u: 'https://www.skyshowtime.com' },
      { n: 'Apple TV', m: /^apple tv/i, c: '#222', u: 'https://tv.apple.com' },
-     { n: 'YouTube', m: /^youtube$/i, c: '#e00', u: 'https://www.youtube.com' },
-     { n: 'SkyShowtime', m: /skyshowtime/i, c: '#5b2a8c', u: 'https://www.skyshowtime.com' }
+     { n: 'Prime Video', m: /prime video/i, c: '#1399ff', u: 'https://www.primevideo.com' },
+     { n: 'Max', m: /^(hbo )?max$/i, c: '#002be7', u: 'https://www.max.com' },
+     { n: 'YouTube', m: /^youtube$/i, c: '#e00', u: 'https://www.youtube.com' }
      ],
      ai: [
      { n: 'ChatGPT', m: /chatgpt/i, c: '#10a37f', u: 'https://chatgpt.com' },
