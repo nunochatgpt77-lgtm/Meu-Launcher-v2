@@ -1082,8 +1082,6 @@ jobs:
      function go(id) { view = id; LS.set('view', id); $('#main').scrollTop = 0; render(); }
      function renderNav() {
      const n = $('#nav'); n.innerHTML = '';
-     const sbt = document.createElement('button'); sbt.className = 'nv' + (view === 'search' ? ' on' : '');
-     sbt.innerHTML = svg('search') + '<span>Pesquisar</span>'; sbt.onclick = () => go('search'); n.appendChild(sbt);
      NAV.forEach(it => {
      const w = document.createElement('div'); w.className = 'grp' + (openG[it.id] ? ' open' : '');
      const b = document.createElement('button'); b.className = 'nv' + (view === it.id ? ' on' : '');
@@ -1114,6 +1112,12 @@ jobs:
      const RC = recent.map(byPkg).filter(Boolean).map(toObj);
      const allApps = apps.map(toObj);
      if (view === 'home') {
+     const inpH = document.createElement('input'); inpH.className = 'sb'; inpH.type = 'search'; inpH.placeholder = 'Pesquisar uma app…';
+     const boxH = document.createElement('div');
+     const nrmH = x => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+     const drawH = t => { const k = nrmH(t.trim()); boxH.innerHTML = ''; if (!k) return; const l = allApps.filter(a => nrmH(a.n).includes(k)); boxH.append(l.length ? grid(l, true) : hint('Nenhuma app encontrada.')); fillIcons(); };
+     inpH.oninput = () => drawH(inpH.value);
+     m.append(inpH, boxH);
      m.append(sec('Streaming', 'monitor'), row(S, plus('Todas as Apps', () => go('apps'), '⋮⋮')));
      m.append(sec('Recentes', 'hist'), prow(shows));
      m.append(sec('IA', 'chip'), row(AI));
