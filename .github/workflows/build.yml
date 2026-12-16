@@ -1418,8 +1418,8 @@ jobs:
      const r = await iaPedir('https://openrouter.ai/api/v1/models');
      const j = iaJson(r);
      if (r.code >= 400 || j.error) throw new Error(iaErro(r, j));
-     const ids = (j.data || []).map(x => x.id).filter(n => /:free$/.test(n) && !/vision|embed|tts|whisper|guard/i.test(n));
-     const ordem = ids.filter(n => /llama.*70b|llama-3\.3/i.test(n)).concat(ids.filter(n => /llama|gemma|qwen|deepseek|mistral/i.test(n))).concat(ids).filter((n, i, a) => a.indexOf(n) === i).slice(0, 3);
+     const ids = (j.data || []).map(x => x.id).filter(n => /:free$/.test(n) && !/vision|embed|tts|whisper|guard|tool|image|audio|coder|reason|r1/i.test(n));
+     const ordem = ids.filter(n => /llama.*70b|llama-3\.3/i.test(n)).concat(ids.filter(n => /llama|gemma|qwen|deepseek|mistral/i.test(n))).concat(ids).filter((n, i, a) => a.indexOf(n) === i).slice(0, 5);
      if (!ordem.length) throw new Error('nenhum modelo disponivel para esta chave');
      let erro = null;
      for (const m of ordem) {
