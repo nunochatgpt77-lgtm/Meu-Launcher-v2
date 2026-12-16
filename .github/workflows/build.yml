@@ -572,6 +572,11 @@ jobs:
                  JSONArray arr = new JSONArray(json);
                  for (int k = 0; k < arr.length(); k++) {
                      JSONObject o = arr.getJSONObject(k);
+                     if (o.optString("data", "").length() > 0) {
+                         long q = dataHora(o.getString("data"), o.getString("h"));
+                         if (q > System.currentTimeMillis()) ReminderReceiver.schedule(ctx, o.getString("id"), q, o.getString("n"), 0);
+                         continue;
+                     }
                      long quando = proxima(o.getInt("d"), o.getString("h"));
                      ReminderReceiver.schedule(ctx, o.getString("id"), quando, o.getString("n"), ReminderReceiver.SEMANA);
                  }
@@ -579,6 +584,13 @@ jobs:
              }
          }
 
+         static long dataHora(String data, String hora) {
+             String[] a = data.split("-"); String[] b = hora.split(":");
+             java.util.Calendar c = java.util.Calendar.getInstance();
+             c.set(Integer.parseInt(a[0]), Integer.parseInt(a[1]) - 1, Integer.parseInt(a[2]), Integer.parseInt(b[0]), Integer.parseInt(b[1]), 0);
+             c.set(java.util.Calendar.MILLISECOND, 0);
+             return c.getTimeInMillis();
+         }
          // d: 0 = domingo ... 6 = sábado (igual ao JavaScript); Calendar usa 1 = domingo
          static long proxima(int d, String hora) {
              String[] p = hora.split(":");
@@ -1157,9 +1169,20 @@ jobs:
        if (t <= now) t.setDate(t.getDate() + 7);
        return t.getTime();
      }
+     function dataHora(x) {
+       const [y, mo, dd] = x.data.split('-').map(Number);
+       const [hh, mi] = x.h.split(':').map(Number);
+       return new Date(y, mo - 1, dd, hh, mi, 0, 0).getTime();
+     }
      function agendarMissoes() {
        if (!A || !A.schedule) return;
-       missoes.forEach(x => { try { A.schedule(x.id, proximaVez(x.d, x.h), x.n, 604800000); } catch (e) {} });
+       const antes = missoes.length;
+       missoes = missoes.filter(x => !x.data || dataHora(x) > Date.now());
+       if (missoes.length !== antes) saveMissoes();
+       missoes.forEach(x => { try {
+         if (x.data) A.schedule(x.id, dataHora(x), x.n, 0);
+         else A.schedule(x.id, proximaVez(x.d, x.h), x.n, 604800000);
+       } catch (e) {} });
      }
      function apagarMissao(x) {
        missoes = missoes.filter(y => y !== x); saveMissoes();
@@ -1168,21 +1191,44 @@ jobs:
      }
      function abrirMissao() {
        modal(m => {
+         const hoje = new Date();
          m.innerHTML = '<h3>Nova missão</h3>';
          const inp = document.createElement('input'); inp.placeholder = 'Ex.: Ir buscar a encomenda'; inp.type = 'text'; m.appendChild(inp);
+         const tipo = document.createElement('select');
+         tipo.innerHTML = '<option value="semanal">Todas as semanas</option><option value="data">Data única</option>';
          const sel = document.createElement('select');
          sel.innerHTML = ORDEM.map(i => '<option value="' + i + '">' + DIAS_NOME[i] + '</option>').join('');
+         const diaS = document.createElement('select');
+         diaS.innerHTML = Array.from({length: 31}, (_, i) => '<option value="' + (i + 1) + '"' + (i + 1 === hoje.getDate() ? ' selected' : '') + '>' + (i + 1) + '</option>').join('');
+         const mesS = document.createElement('select');
+         mesS.innerHTML = Array.from({length: 12}, (_, i) => '<option value="' + (i + 1) + '"' + (i === hoje.getMonth() ? ' selected' : '') + '>' + (i + 1) + '</option>').join('');
+         const anoS = document.createElement('select');
+         anoS.innerHTML = [0, 1, 2].map(k => '<option value="' + (hoje.getFullYear() + k) + '">' + (hoje.getFullYear() + k) + '</option>').join('');
+         const dataRow = document.createElement('div'); dataRow.className = 'row2'; dataRow.append(diaS, mesS, anoS);
          const hh = document.createElement('select'); const mm = document.createElement('select');
          hh.innerHTML = Array.from({length: 24}, (_, i) => '<option value="' + String(i).padStart(2, '0') + '"' + (i === 9 ? ' selected' : '') + '>' + String(i).padStart(2, '0') + 'h</option>').join('');
          mm.innerHTML = Array.from({length: 60}, (_, i) => '<option value="' + String(i).padStart(2, '0') + '">' + String(i).padStart(2, '0') + ' min</option>').join('');
          const row = document.createElement('div'); row.className = 'row2'; row.append(hh, mm);
          const hora = () => hh.value + ':' + mm.value;
-         m.append(lab('Dia da semana'), sel, lab('Hora'), row);
+         const lbDia = lab('Dia da semana'); const lbData = lab('Data');
+         m.append(lab('Repetir'), tipo, lbDia, sel, lbData, dataRow, lab('Hora'), row);
+         lbData.hidden = true; dataRow.hidden = true;
+         tipo.onchange = () => { const d = tipo.value === 'data'; lbData.hidden = !d; dataRow.hidden = !d; lbDia.hidden = d; sel.hidden = d; };
          const r = document.createElement('div'); r.className = 'row2';
          r.appendChild(mbtn('Guardar', () => {
            const n = inp.value.trim();
            if (!n) { toast('Escreve o nome da missão'); return; }
-           missoes.push({ id: 'm' + Date.now(), n: n, d: +sel.value, h: hora() });
+           if (tipo.value === 'data') {
+             const dia = +diaS.value, mes = +mesS.value, ano = +anoS.value;
+             const dt = new Date(ano, mes - 1, dia);
+             if (dt.getDate() !== dia) { toast('Data inválida'); return; }
+             const quando = new Date(ano, mes - 1, dia, +hh.value, +mm.value, 0, 0).getTime();
+             if (quando <= Date.now()) { toast('Escolhe uma data no futuro'); return; }
+             const data = ano + '-' + String(mes).padStart(2, '0') + '-' + String(dia).padStart(2, '0');
+             missoes.push({ id: 'm' + Date.now(), n: n, d: dt.getDay(), h: hora(), data: data });
+           } else {
+             missoes.push({ id: 'm' + Date.now(), n: n, d: +sel.value, h: hora() });
+           }
            saveMissoes(); agendarMissoes(); closeModal(); render(); toast('Missão guardada');
          }));
          r.appendChild(mbtn('Cancelar', closeModal));
@@ -1202,7 +1248,7 @@ jobs:
            const linha = document.createElement('div'); linha.className = 'res';
            linha.innerHTML = '<div><b></b><span></span></div>';
            linha.querySelector('b').textContent = x.n;
-           linha.querySelector('span').textContent = x.h + ' · todas as semanas';
+           linha.querySelector('span').textContent = x.data ? x.data.split('-').reverse().join('/') + ' · ' + x.h + ' · uma vez' : x.h + ' · todas as semanas';
            linha.onclick = () => modal(mm => {
              const h = document.createElement('h3'); h.textContent = x.n; mm.appendChild(h);
              mm.appendChild(mbtn('Apagar missão', () => { closeModal(); apagarMissao(x); }, 'danger'));
