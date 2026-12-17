@@ -867,8 +867,8 @@ jobs:
      { n: 'Prime Video', m: /prime video/i, c: '#1399ff', u: 'https://www.primevideo.com' },
      { n: 'Max', m: /^(hbo )?max$/i, c: '#002be7', u: 'https://www.max.com' },
      { n: 'YouTube', m: /^youtube$/i, c: '#e00', u: 'https://www.youtube.com' },
-     { n: 'VeloPlay', m: /^velo ?play$/i, c: '#ff6a00', u: 'https://play.google.com/store/search?q=VeloPlay&c=apps' },
-     { n: 'Notflix', m: /notflix/i, c: '#b00020', u: 'https://play.google.com/store/search?q=Notflix&c=apps' }
+     { n: 'VeloPlay', m: /^velo ?play$/i, c: '#ff6a00', so: 1 },
+     { n: 'Notflix', m: /notflix/i, c: '#b00020', so: 1 }
      ],
      ai: [
      { n: 'ChatGPT', m: /chatgpt/i, c: '#10a37f', u: 'https://chatgpt.com' },
@@ -892,7 +892,7 @@ jobs:
      ];
      let apps = [], favs = null, recent = LS.get('recent', []), view = 'home', openG = { ia: false };
      const find = re => apps.find(a => re.test(a.n));
-     const res = d => { const a = find(d.m); return a ? { n: a.n, p: a.p, c: d.c, amigo: d.amigo } : { n: d.n, u: d.u, c: d.c, amigo: d.amigo }; };
+     const res = d => { const a = find(d.m); if (!a && d.so) return null; return a ? { n: a.n, p: a.p, c: d.c, amigo: d.amigo } : { n: d.n, u: d.u, c: d.c, amigo: d.amigo }; };
      const byPkg = p => apps.find(a => a.p === p);
      const toObj = a => ({ n: a.n, p: a.p });
      function toast(t) {
@@ -1099,7 +1099,7 @@ jobs:
      { id: 'noticias', t: 'Notícias', i: 'news' },
      { id: 'meuia', t: 'Assistente', i: 'chip' },
      { id: 'ia', t: 'IA', i: 'chip', sub: () => D.ai.map(res) },
-     { id: 'stream', t: 'Streaming', i: 'monitor', sub: () => D.stream.map(res) },
+     { id: 'stream', t: 'Streaming', i: 'monitor', sub: () => D.stream.map(res).filter(Boolean) },
      { id: 'apps', t: 'Aplicações', i: 'grid' },
      { id: 'movies', t: 'Filmes e Séries', i: 'film' },
      { id: 'games', t: 'Jogos', i: 'pad' },
@@ -1135,7 +1135,7 @@ jobs:
      }
      function render() {
      const m = $('#main'), st = m.scrollTop; m.innerHTML = '';
-     const S = D.stream.map(res), AI = D.ai.map(res);
+     const S = D.stream.map(res).filter(Boolean), AI = D.ai.map(res);
      const FV = favs.map(byPkg).filter(Boolean).map(toObj);
      const RC = recent.map(byPkg).filter(Boolean).map(toObj);
      const allApps = apps.map(toObj);
