@@ -720,7 +720,7 @@ jobs:
      .btn small{display:block;font-weight:400;color:var(--mute);font-size:14px;margin-top:4px}
      .btn:active,.btn:focus{border-color:var(--glow);outline:none}
      #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#0e1d5a;border:1px solid var(--line);padding:10px 20px;border-radius:999px;opacity:0;transition:opacity .2s;pointer-events:none;font-size:15px;z-index:9}
-     .assin{position:fixed;left:16px;width:calc(clamp(200px,20vw,260px) - 28px);text-align:center;bottom:6px;font-size:12px;color:var(--mute);opacity:.75;pointer-events:none;z-index:1}
+     .assin{position:fixed;left:0;width:clamp(200px,20vw,260px);box-sizing:border-box;padding:0 32px 0 0;text-align:center;bottom:6px;font-size:12px;color:var(--mute);opacity:.75;pointer-events:none;z-index:1}
      #toast.on{opacity:1}
      .sb{display:block;width:min(520px,100%);margin:0 0 6px 6px;padding:12px 16px;border-radius:12px;border:1px solid var(--glow);background:#050d33;color:var(--text);font:17px system-ui,Roboto,sans-serif;-webkit-user-select:text;user-select:text}
      .topo{display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px;margin-bottom:6px}
