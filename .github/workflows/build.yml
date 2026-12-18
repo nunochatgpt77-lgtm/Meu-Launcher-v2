@@ -724,6 +724,11 @@ jobs:
      #toast.on{opacity:1}
      .sb{display:block;width:min(520px,100%);margin:0 0 6px 6px;padding:12px 16px;border-radius:12px;border:1px solid var(--glow);background:#050d33;color:var(--text);font:17px system-ui,Roboto,sans-serif;-webkit-user-select:text;user-select:text}
      .topo{display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px;margin-bottom:6px}
+     .ordem{margin:14px 6px 0;display:grid;gap:8px;max-width:560px}
+     .ordrow{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;background:var(--tile);border:1px solid var(--line)}
+     .ordrow span{flex:1;min-width:0;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+     .ordbtn{width:46px;height:40px;border-radius:10px;border:1px solid var(--line);background:#0e1d5a;color:var(--text);font-size:16px}
+     .ordbtn:disabled{opacity:.35}
      .topo .sb{flex:1 1 280px;width:auto;min-width:0}
      .pmc{flex:0 1 300px;margin-left:auto;min-width:0;padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:var(--tile)}
      .pmc small{display:block;color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
@@ -943,6 +948,24 @@ jobs:
      d.ondragstart = e => e.preventDefault();
      d.onclick = () => { if (fired && !TV) { fired = false; return; } fired = false; onTap(); };
      }
+     function streamOrd() {
+     const base = D.stream.map(d => d.n); let sv = []; try { sv = LS.get('strOrd', []) || []; } catch (e) { sv = []; }
+     const ord = sv.filter(n => base.includes(n)).concat(base.filter(n => !sv.includes(n)));
+     return ord.map(n => D.stream.find(d => d.n === n));
+     }
+     function ordemLista(items, mover) {
+     const w = document.createElement('div'); w.className = 'ordem';
+     const t = document.createElement('p'); t.className = 'hint'; t.textContent = 'Usa as setas para mudar a ordem.';
+     w.append(t);
+     items.forEach((o, i) => {
+     const r = document.createElement('div'); r.className = 'ordrow';
+     const s = document.createElement('span'); s.textContent = o.n;
+     const up = document.createElement('button'); up.className = 'ordbtn'; up.textContent = '▲'; up.disabled = i === 0; up.onclick = () => mover(i, i - 1);
+     const dn = document.createElement('button'); dn.className = 'ordbtn'; dn.textContent = '▼'; dn.disabled = i === items.length - 1; dn.onclick = () => mover(i, i + 1);
+     r.append(s, up, dn); w.append(r);
+     });
+     return w;
+     }
      function tile(o, showStar) {
      const d = document.createElement('div');
      d.className = 'tile'; d.tabIndex = 0;
@@ -1138,7 +1161,7 @@ jobs:
      { id: 'noticias', t: 'Notícias', i: 'news' },
      { id: 'meuia', t: 'Assistente', i: 'chip' },
      { id: 'ia', t: 'IA', i: 'chip', sub: () => D.ai.map(res) },
-     { id: 'stream', t: 'Streaming', i: 'monitor', sub: () => D.stream.map(res).filter(Boolean) },
+     { id: 'stream', t: 'Streaming', i: 'monitor', sub: () => streamOrd().map(res).filter(Boolean) },
      { id: 'apps', t: 'Aplicações', i: 'grid' },
      { id: 'movies', t: 'Filmes e Séries', i: 'film' },
      { id: 'games', t: 'Jogos', i: 'pad' },
@@ -1174,7 +1197,7 @@ jobs:
      }
      function render() {
      const m = $('#main'), st = m.scrollTop; m.innerHTML = '';
-     const S = D.stream.map(res).filter(Boolean), AI = D.ai.map(res);
+     const S = streamOrd().map(res).filter(Boolean), AI = D.ai.map(res);
      const FV = favs.map(byPkg).filter(Boolean).map(toObj);
      const RC = recent.map(byPkg).filter(Boolean).map(toObj);
      const allApps = apps.map(toObj);
@@ -1202,7 +1225,7 @@ jobs:
      m.append(sec('As Minhas Apps', 'star'), row(FV, plus('Adicionar', () => go('apps'))));
      } else if (view === 'shortcuts') {
      m.append(sec('Atalhos', 'bolt'), hint(TV ? 'Mantém o OK numa app para ver as informações.' : 'Mantém o dedo numa app para ver as informações.'), grid(D.shortcuts.map(res)));
-     } else if (view === 'stream') { m.append(sec('Streaming', 'monitor'), grid(S));
+     } else if (view === 'stream') { m.append(sec('Streaming', 'monitor'), grid(S), ordemLista(streamOrd(), (i, j) => { const arr = streamOrd().map(d => d.n); [arr[i], arr[j]] = [arr[j], arr[i]]; LS.set('strOrd', arr); render(); }));
      } else if (view === 'ia') { m.append(sec('IA', 'chip'), grid(AI));
      } else if (view === 'apps') {
      m.append(sec('Aplicações', 'grid'), hint((TV ? 'Mantém o OK' : 'Mantém o dedo') + ' numa app para ver as informações ou pôr nos Favoritos (estrela).'), grid(allApps, true));
@@ -1222,6 +1245,7 @@ jobs:
      m.append(sec('Jogos', 'pad'), G.length ? grid(G) : hint('Não encontrei jogos instalados.'));
      } else if (view === 'favs') {
      m.append(sec('Favoritos', 'star'), FV.length ? grid(FV, true) : hint('Ainda não tens favoritos. Em Aplicações, mantém o dedo (ou o OK) numa app para a adicionar.'));
+     if (FV.length > 1) m.append(ordemLista(FV, (i, j) => { const a = favs.indexOf(FV[i].p), b = favs.indexOf(FV[j].p); [favs[a], favs[b]] = [favs[b], favs[a]]; LS.set('favs', favs); render(); }));
      } else if (view === 'recent') {
      m.append(sec('Recentes', 'hist'), prow(shows, true));
      m.append(sec('Apps abertas recentemente', 'hist'), RC.length ? grid(RC) : hint('Ainda não abriste nenhuma app a partir do launcher.'));
