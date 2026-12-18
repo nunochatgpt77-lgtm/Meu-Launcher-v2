@@ -954,7 +954,7 @@ jobs:
      const g = grid(list, true);
      const tiles = [...g.children];
      if (TV) return g;
-     const destino = (x, y) => { let best = 0, bd = Infinity; tiles.forEach((o, k) => { const r = o.getBoundingClientRect(); const dd = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2)); if (dd < bd) { bd = dd; best = k; } }); return best; };
+     const destino = (x, y, eu) => { let best = eu, bd = Infinity; tiles.forEach((o, k) => { if (k === eu) return; const r = o.getBoundingClientRect(); const dd = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2)); if (dd < bd) { bd = dd; best = k; } }); return best; };
      tiles.forEach((t, i) => {
      t.style.touchAction = 'none';
      t.addEventListener('pointerdown', e => {
@@ -963,7 +963,7 @@ jobs:
      const move = ev => {
      if (!on) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 12) return; on = true; t.classList.add('drag'); }
      t.style.transform = 'translate(' + (ev.clientX - x0) + 'px,' + (ev.clientY - y0) + 'px) scale(1.06)';
-     alvo = destino(ev.clientX, ev.clientY);
+     alvo = destino(ev.clientX, ev.clientY, i);
      tiles.forEach((o, k) => o.classList.toggle('alvo', k === alvo && o !== t));
      };
      const fim = () => {
