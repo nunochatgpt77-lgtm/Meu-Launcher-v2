@@ -950,45 +950,7 @@ jobs:
      const ord = sv.filter(n => base.includes(n)).concat(base.filter(n => !sv.includes(n)));
      return ord.map(n => D.stream.find(d => d.n === n));
      }
-     function gridOrdenavel(list, aplicar) {
-     const g = grid(list, true);
-     const tiles = [...g.children];
-     if (TV) return g;
-     const destino = (x, y, eu) => { let best = eu; tiles.forEach((o, k) => { if (k === eu) return; const r = o.getBoundingClientRect(); if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) best = k; }); return best; };
-     tiles.forEach((t, i) => {
-     t.dataset.lp = '1000';
-     t.style.touchAction = 'none';
-     t.addEventListener('touchmove', ev => { if (t.dataset.arr) ev.preventDefault(); }, { passive: false });
-     t.addEventListener('pointerdown', e => {
-     if (e.button > 0) return;
-     const x0 = e.clientX, y0 = e.clientY, t0 = Date.now(); let on = false, cancelado = false, alvo = i;
-     const move = ev => {
-     if (cancelado) return;
-     const dist = Math.hypot(ev.clientX - x0, ev.clientY - y0);
-     if (!on) {
-     if (Date.now() - t0 < 800) { if (dist > 12) cancelado = true; return; }
-     if (dist < 25) return;
-     on = true; t.classList.add('drag'); t.dataset.arr = '1';
-     }
-     t.style.transform = 'translate(' + (ev.clientX - x0) + 'px,' + (ev.clientY - y0) + 'px) scale(1.06)';
-     alvo = destino(ev.clientX, ev.clientY, i);
-     tiles.forEach((o, k) => o.classList.toggle('alvo', k === alvo && o !== t));
-     };
-     const fim = () => {
-     window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', fim); window.removeEventListener('pointercancel', fim);
-     if (!on) return;
-     delete t.dataset.arr;
-     window.__dragEnd = Date.now();
-     t.style.transform = ''; t.classList.remove('drag');
-     if (alvo !== i) aplicar(i, alvo); else render();
-     };
-     window.addEventListener('pointermove', move);
-     window.addEventListener('pointerup', fim);
-     window.addEventListener('pointercancel', fim);
-     });
-     });
-     return g;
-     }
+     function gridOrdenavel(list, aplicar) { return grid(list, true); }
      function tile(o, showStar) {
      const d = document.createElement('div');
      d.className = 'tile'; d.tabIndex = 0;
@@ -1251,7 +1213,7 @@ jobs:
      } else if (view === 'stream') {
      const vis = streamOrd().filter(d => res(d));
      const lista = vis.map(res);
-     m.append(sec('Streaming', 'monitor'), hint('Mantém o dedo numa app e arrasta para mudar a ordem.'), gridOrdenavel(lista, (de, para) => {
+     m.append(sec('Streaming', 'monitor'), gridOrdenavel(lista, (de, para) => {
      const visN = vis.map(d => d.n); const full = streamOrd().map(d => d.n);
      const fa = full.indexOf(visN[de]), fb = full.indexOf(visN[para]); [full[fa], full[fb]] = [full[fb], full[fa]];
      LS.set('strOrd', full); render();
