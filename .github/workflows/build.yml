@@ -938,7 +938,7 @@ jobs:
      let t, sx = 0, sy = 0, fired = false;
      const cancel = () => clearTimeout(t);
      const fire = () => { if (fired) return; fired = true; cancel(); onLong(); };
-     d.onpointerdown = e => { fired = false; sx = e.clientX; sy = e.clientY; cancel(); t = setTimeout(fire, 550); };
+     d.onpointerdown = e => { fired = false; sx = e.clientX; sy = e.clientY; cancel(); t = setTimeout(fire, +(d.dataset.lp || 550)); };
      d.onpointermove = e => { if (Math.abs(e.clientX - sx) > 12 || Math.abs(e.clientY - sy) > 12) cancel(); };
      d.onpointerup = cancel; d.onpointerleave = cancel;
      d.oncontextmenu = e => { e.preventDefault(); fire(); };
@@ -956,12 +956,19 @@ jobs:
      if (TV) return g;
      const destino = (x, y, eu) => { let best = eu; tiles.forEach((o, k) => { if (k === eu) return; const r = o.getBoundingClientRect(); if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) best = k; }); return best; };
      tiles.forEach((t, i) => {
-     t.style.touchAction = 'none';
+     t.dataset.lp = '1000';
+     t.addEventListener('touchmove', ev => { if (t.dataset.arr) ev.preventDefault(); }, { passive: false });
      t.addEventListener('pointerdown', e => {
      if (e.button > 0) return;
-     const x0 = e.clientX, y0 = e.clientY; let on = false, alvo = i;
+     const x0 = e.clientX, y0 = e.clientY, t0 = Date.now(); let on = false, cancelado = false, alvo = i;
      const move = ev => {
-     if (!on) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 25) return; on = true; t.classList.add('drag'); }
+     if (cancelado) return;
+     const dist = Math.hypot(ev.clientX - x0, ev.clientY - y0);
+     if (!on) {
+     if (Date.now() - t0 < 800) { if (dist > 12) cancelado = true; return; }
+     if (dist < 25) return;
+     on = true; t.classList.add('drag'); t.dataset.arr = '1';
+     }
      t.style.transform = 'translate(' + (ev.clientX - x0) + 'px,' + (ev.clientY - y0) + 'px) scale(1.06)';
      alvo = destino(ev.clientX, ev.clientY, i);
      tiles.forEach((o, k) => o.classList.toggle('alvo', k === alvo && o !== t));
@@ -969,6 +976,7 @@ jobs:
      const fim = () => {
      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', fim); window.removeEventListener('pointercancel', fim);
      if (!on) return;
+     delete t.dataset.arr;
      window.__dragEnd = Date.now();
      t.style.transform = ''; t.classList.remove('drag');
      if (alvo !== i) aplicar(i, alvo); else render();
