@@ -956,6 +956,7 @@ jobs:
      if (TV) return g;
      const destino = (x, y) => { let best = 0, bd = Infinity; tiles.forEach((o, k) => { const r = o.getBoundingClientRect(); const dd = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2)); if (dd < bd) { bd = dd; best = k; } }); return best; };
      tiles.forEach((t, i) => {
+     t.style.touchAction = 'none';
      t.addEventListener('pointerdown', e => {
      if (e.button > 0) return;
      const x0 = e.clientX, y0 = e.clientY; let on = false, alvo = i;
