@@ -1244,8 +1244,7 @@ jobs:
      const lista = vis.map(res);
      m.append(sec('Streaming', 'monitor'), hint('Mantém o dedo numa app e arrasta para mudar a ordem.'), gridOrdenavel(lista, (de, para) => {
      const visN = vis.map(d => d.n); const full = streamOrd().map(d => d.n);
-     const nome = visN[de]; const fi = full.indexOf(nome); full.splice(fi, 1);
-     const ti = full.indexOf(visN[para]); full.splice(de < para ? ti + 1 : ti, 0, nome);
+     const fa = full.indexOf(visN[de]), fb = full.indexOf(visN[para]); [full[fa], full[fb]] = [full[fb], full[fa]];
      LS.set('strOrd', full); render();
      }));
      } else if (view === 'ia') { m.append(sec('IA', 'chip'), grid(AI));
@@ -1266,7 +1265,7 @@ jobs:
      const G = apps.filter(a => a.g).map(toObj);
      m.append(sec('Jogos', 'pad'), G.length ? grid(G) : hint('Não encontrei jogos instalados.'));
      } else if (view === 'favs') {
-     m.append(sec('Favoritos', 'star'), FV.length ? gridOrdenavel(FV, (de, para) => { const nomes = FV.map(o => o.p); const [x] = nomes.splice(de, 1); nomes.splice(para, 0, x); favs = nomes.concat(favs.filter(p => !nomes.includes(p))); LS.set('favs', favs); render(); }) : hint('Ainda não tens favoritos. Em Aplicações, mantém o dedo (ou o OK) numa app para a adicionar.'));
+     m.append(sec('Favoritos', 'star'), FV.length ? gridOrdenavel(FV, (de, para) => { const nomes = FV.map(o => o.p); [nomes[de], nomes[para]] = [nomes[para], nomes[de]]; favs = nomes.concat(favs.filter(p => !nomes.includes(p))); LS.set('favs', favs); render(); }) : hint('Ainda não tens favoritos. Em Aplicações, mantém o dedo (ou o OK) numa app para a adicionar.'));
 
      } else if (view === 'recent') {
      m.append(sec('Recentes', 'hist'), prow(shows, true));
