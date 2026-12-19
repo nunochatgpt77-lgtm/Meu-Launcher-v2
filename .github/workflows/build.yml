@@ -875,8 +875,7 @@ jobs:
      { n: 'Prime Video', m: /prime video/i, c: '#1399ff', u: 'https://www.primevideo.com' },
      { n: 'Max', m: /^(hbo )?max$/i, c: '#002be7', u: 'https://www.max.com' },
      { n: 'YouTube', m: /^youtube$/i, c: '#e00', u: 'https://www.youtube.com' },
-     { n: 'VeloPlay', m: /^velo ?play$/i, c: '#ff6a00', so: 1 },
-     { n: 'Notflix', m: /notflix/i, c: '#b00020', so: 1 }
+     { n: 'VeloPlay', m: /^velo ?play$/i, c: '#ff6a00', so: 1 }
      ],
      ai: [
      { n: 'ChatGPT', m: /chatgpt/i, c: '#10a37f', u: 'https://chatgpt.com' },
