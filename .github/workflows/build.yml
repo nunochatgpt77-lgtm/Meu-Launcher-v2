@@ -727,6 +727,10 @@ jobs:
      .tile.drag{position:relative;z-index:50;opacity:.92;pointer-events:none;transition:none}
      .tile.alvo .ic{box-shadow:0 0 0 2px var(--glow),0 0 18px rgba(74,163,255,.6)}
      .topo .sb{flex:1 1 280px;width:auto;min-width:0}
+     body:not(.tv) nav{background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.02) 50%,rgba(255,255,255,.06));border:1.5px solid rgba(255,255,255,.55);border-radius:26px;box-shadow:inset 0 2px 0 rgba(255,255,255,.85),inset 2px 0 0 rgba(255,255,255,.45),0 0 14px rgba(255,255,255,.22)}
+     body:not(.tv) .sb{background:rgba(255,255,255,.05);border:1.5px solid rgba(255,255,255,.6);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.8),0 0 14px rgba(255,255,255,.2)}
+     body:not(.tv) .pmc{background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.02));border:1.5px solid rgba(255,255,255,.6);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.8),0 0 14px rgba(255,255,255,.2)}
+     body:not(.tv) .ic,body:not(.tv) .pi{border:1.5px solid rgba(255,255,255,.6);box-shadow:inset 0 2px 0 rgba(255,255,255,.8),0 0 14px rgba(255,255,255,.25)}
      .pmc{flex:0 1 300px;margin-left:auto;min-width:0;padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:var(--tile)}
      .pmc small{display:block;color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
      .pmc b{display:block;font-size:17px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1026,6 +1030,16 @@ jobs:
      }
           const tkey = () => LS.get('tmdb', '');
      const showTxt = s => (s.s ? 'T' + s.s : '') + (s.e ? ' Ep.' + s.e : '');
+     const IT = {}; let itSeq = 0;
+     function itunes(media, q) {
+     return new Promise(resolve => {
+     if (!A || !A.buscarRss) return resolve(null);
+     const id = 'it' + (++itSeq);
+     IT[id] = xml => { try { resolve((JSON.parse(xml).results) || []); } catch (e) { resolve(null); } };
+     A.buscarRss(id, 'https://itunes.apple.com/search?country=pt&limit=8&media=' + media + '&term=' + encodeURIComponent(q));
+     setTimeout(() => { if (IT[id]) { delete IT[id]; resolve(null); } }, 12000);
+     });
+     }
      function tmdb(p) {
      const k = tkey(), long = k.length > 60;
      return fetch('https://api.themoviedb.org/3/' + p + (long ? '' : '&api_key=' + encodeURIComponent(k)), long ? { headers: { Authorization: 'Bearer ' + k } } : undefined);
@@ -1047,7 +1061,7 @@ jobs:
      if (s.img) {
      const im = document.createElement('img'); im.alt = '';
      im.onerror = () => { im.remove(); pi.textContent = s.t.charAt(0); };
-     im.src = 'https://image.tmdb.org/t/p/w342' + s.img; pi.appendChild(im);
+     im.src = /^https?:/.test(s.img) ? s.img : 'https://image.tmdb.org/t/p/w342' + s.img; pi.appendChild(im);
      } else pi.textContent = s.t.charAt(0);
      if (s.pct) pi.insertAdjacentHTML('beforeend', '<div class="pg"><i style="width:' + s.pct + '%"></i></div>');
      d.appendChild(pi);
@@ -1067,14 +1081,6 @@ jobs:
      return r;
      }
      function addShow() {
-     if (!tkey()) {
-     modal(m => {
-     m.innerHTML = '<h3>Falta a chave TMDB</h3><p class="hint">Vai a Definições e cola a tua chave TMDB para pesquisar séries e filmes.</p>';
-     m.appendChild(mbtn('Ir para Definições', () => { closeModal(); go('settings'); }));
-     m.appendChild(mbtn('Fechar', closeModal));
-     });
-     return;
-     }
      modal(m => {
      m.innerHTML = '<h3>Adicionar série ou filme</h3>';
      const inp = document.createElement('input'); inp.placeholder = 'Escreve o nome…'; inp.type = 'search'; m.appendChild(inp);
@@ -1087,23 +1093,26 @@ jobs:
      async function searchShows(q, out) {
      if (q.length < 2) { out.innerHTML = ''; return; }
      out.innerHTML = '<p class="hint">A procurar…</p>';
-     try {
-     const r = await tmdb('search/multi?language=pt-PT&query=' + encodeURIComponent(q));
-     const j = await r.json();
-     if (!r.ok || j.success === false) { out.innerHTML = '<p class="hint">Chave inválida. Confirma a chave em Definições.</p>'; return; }
-     const list = (j.results || []).filter(x => x.media_type === 'tv' || x.media_type === 'movie').slice(0, 8);
+     const [filmes0, series0] = await Promise.all([itunes('movie', q), itunes('tvShow', q)]);
+     const filmes = filmes0 || [], series = series0 || [];
+     const itens = [];
+     series.forEach(x => { const t = (x.collectionName || x.trackName || '').replace(/,\s*(Season|Temporada).*$/i, ''); if (t) itens.push({ t, tv: true, yr: (x.releaseDate || '').slice(0, 4), img: x.artworkUrl100 || x.artworkUrl60 || '' }); });
+     filmes.forEach(x => { const t = x.trackName || x.collectionName || ''; if (t) itens.push({ t, tv: false, yr: (x.releaseDate || '').slice(0, 4), img: x.artworkUrl100 || x.artworkUrl60 || '' }); });
      out.innerHTML = '';
-     if (!list.length) { out.innerHTML = '<p class="hint">Sem resultados.</p>'; return; }
-     list.forEach(x => {
-     const title = x.name || x.title, yr = (x.first_air_date || x.release_date || '').slice(0, 4), tv = x.media_type === 'tv';
+     if (!itens.length) {
+     out.innerHTML = '<p class="hint">' + (filmes0 === null && series0 === null ? 'Não consegui falar com a Apple. Confirma a ligação do tablet.' : 'Sem resultados para "' + q + '".') + '</p>';
+     out.appendChild(mbtn('Adicionar "' + q + '" sem capa', () => editShow({ t: q, img: '', s: 0, e: 0, pct: 0, svc: '' }, true)));
+     return;
+     }
+     itens.slice(0, 10).forEach(x => {
+     const img = x.img ? x.img.replace('100x100bb', '300x300bb') : '';
      const el = document.createElement('div'); el.className = 'res';
-     el.innerHTML = (x.poster_path ? '<img alt="" src="https://image.tmdb.org/t/p/w154' + x.poster_path + '">' : '<div class="noimg"></div>') + '<div><b></b><span></span></div>';
-     el.querySelector('b').textContent = title;
-     el.querySelector('span').textContent = (tv ? 'Série' : 'Filme') + (yr ? ' · ' + yr : '');
-     el.onclick = () => editShow({ t: title, img: x.poster_path || '', s: tv ? 1 : 0, e: tv ? 1 : 0, pct: 0, svc: '' }, true);
+     el.innerHTML = (img ? '<img alt="" src="' + img + '" onerror="this.replaceWith(Object.assign(document.createElement(\'div\'),{className:\'noimg\'}))">' : '<div class="noimg"></div>') + '<div><b></b><span></span></div>';
+     el.querySelector('b').textContent = x.t;
+     el.querySelector('span').textContent = (x.tv ? 'Série' : 'Filme') + (x.yr ? ' · ' + x.yr : '');
+     el.onclick = () => editShow({ t: x.t, img, s: x.tv ? 1 : 0, e: x.tv ? 1 : 0, pct: 0, svc: '' }, true);
      out.appendChild(el);
      });
-     } catch (e) { out.innerHTML = '<p class="hint">Sem ligação à internet.</p>'; }
      }
      function editShow(s, isNew) {
      modal(m => {
@@ -1156,7 +1165,7 @@ jobs:
      function go(id) { view = id; LS.set('view', id); $('#main').scrollTop = 0; render(); }
      function renderNav() {
      const n = $('#nav'); n.innerHTML = '';
-     NAV.forEach(it => {
+     NAV.filter(it => !(TV && it.id === 'meuia')).forEach(it => {
      const w = document.createElement('div'); w.className = 'grp' + (openG[it.id] ? ' open' : '');
      const b = document.createElement('button'); b.className = 'nv' + (view === it.id ? ' on' : '');
      b.innerHTML = svg(it.i) + '<span>' + it.t + '</span>' + (it.sub ? svg('chev', 'ch') : '');
@@ -1401,7 +1410,7 @@ jobs:
        });
      }
      const RSS = {};
-     window.onRss = (id, xml) => { RSS[id] = { xml: xml || '' }; if (view === 'noticias') render(); };
+     window.onRss = (id, xml) => { if (IT[id]) { const f = IT[id]; delete IT[id]; f(xml); return; } RSS[id] = { xml: xml || '' }; if (view === 'noticias') render(); };
      function parseRss(xml) {
      try {
      const doc = new DOMParser().parseFromString(xml, 'text/xml');
