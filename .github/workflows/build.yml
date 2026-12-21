@@ -1519,14 +1519,13 @@ jobs:
      LS.set('miModelos', lista);
      }
      if (!lista.ordem.length) throw new Error('nenhum modelo disponivel para esta chave');
-     const tentar = lista.ordem.slice(0, 3);
+     const tentar = lista.ordem.slice(0, 5);
      try {
-     if (typeof Promise.any === 'function') {
-     return await Promise.any(tentar.map(m => chamarModelo(m)));
-     }
      let erro = null;
-     for (const m of tentar) { try { return await chamarModelo(m); } catch (e) { erro = e; } }
-     throw erro;
+     for (const m of tentar) {
+     try { const txt = await chamarModelo(m); return txt + '\n\n(modelo: ' + m + ')'; } catch (e) { erro = e; }
+     }
+     throw erro || new Error('nenhum modelo respondeu');
      } catch (e) {
      LS.set('miModelos', null);
      throw (e && e.errors && e.errors[0]) || e;
