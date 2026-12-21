@@ -1081,6 +1081,14 @@ jobs:
      return r;
      }
      function addShow() {
+     if (!tkey()) {
+     modal(m => {
+     m.innerHTML = '<h3>Falta a chave TMDB</h3><p class="hint">Vai a Definições e cola a tua chave TMDB para pesquisar séries e filmes.</p>';
+     m.appendChild(mbtn('Ir para Definições', () => { closeModal(); go('settings'); }));
+     m.appendChild(mbtn('Fechar', closeModal));
+     });
+     return;
+     }
      modal(m => {
      m.innerHTML = '<h3>Adicionar série ou filme</h3>';
      const inp = document.createElement('input'); inp.placeholder = 'Escreve o nome…'; inp.type = 'search'; m.appendChild(inp);
@@ -1093,26 +1101,23 @@ jobs:
      async function searchShows(q, out) {
      if (q.length < 2) { out.innerHTML = ''; return; }
      out.innerHTML = '<p class="hint">A procurar…</p>';
-     const [filmes0, series0] = await Promise.all([itunes('movie', q), itunes('tvShow', q)]);
-     const filmes = filmes0 || [], series = series0 || [];
-     const itens = [];
-     series.forEach(x => { const t = (x.collectionName || x.trackName || '').replace(/,\s*(Season|Temporada).*$/i, ''); if (t) itens.push({ t, tv: true, yr: (x.releaseDate || '').slice(0, 4), img: x.artworkUrl100 || x.artworkUrl60 || '' }); });
-     filmes.forEach(x => { const t = x.trackName || x.collectionName || ''; if (t) itens.push({ t, tv: false, yr: (x.releaseDate || '').slice(0, 4), img: x.artworkUrl100 || x.artworkUrl60 || '' }); });
+     try {
+     const r = await tmdb('search/multi?language=pt-PT&query=' + encodeURIComponent(q));
+     const j = await r.json();
+     if (!r.ok || j.success === false) { out.innerHTML = '<p class="hint">Chave inválida. Confirma a chave em Definições.</p>'; return; }
+     const list = (j.results || []).filter(x => x.media_type === 'tv' || x.media_type === 'movie').slice(0, 8);
      out.innerHTML = '';
-     if (!itens.length) {
-     out.innerHTML = '<p class="hint">' + (filmes0 === null && series0 === null ? 'Não consegui falar com a Apple. Confirma a ligação do tablet.' : 'Sem resultados para "' + q + '".') + '</p>';
-     out.appendChild(mbtn('Adicionar "' + q + '" sem capa', () => editShow({ t: q, img: '', s: 0, e: 0, pct: 0, svc: '' }, true)));
-     return;
-     }
-     itens.slice(0, 10).forEach(x => {
-     const img = x.img ? x.img.replace('100x100bb', '300x300bb') : '';
+     if (!list.length) { out.innerHTML = '<p class="hint">Sem resultados.</p>'; return; }
+     list.forEach(x => {
+     const title = x.name || x.title, yr = (x.first_air_date || x.release_date || '').slice(0, 4), tv = x.media_type === 'tv';
      const el = document.createElement('div'); el.className = 'res';
-     el.innerHTML = (img ? '<img alt="" src="' + img + '" onerror="this.replaceWith(Object.assign(document.createElement(\'div\'),{className:\'noimg\'}))">' : '<div class="noimg"></div>') + '<div><b></b><span></span></div>';
-     el.querySelector('b').textContent = x.t;
-     el.querySelector('span').textContent = (x.tv ? 'Série' : 'Filme') + (x.yr ? ' · ' + x.yr : '');
-     el.onclick = () => editShow({ t: x.t, img, s: x.tv ? 1 : 0, e: x.tv ? 1 : 0, pct: 0, svc: '' }, true);
+     el.innerHTML = (x.poster_path ? '<img alt="" src="https://image.tmdb.org/t/p/w154' + x.poster_path + '">' : '<div class="noimg"></div>') + '<div><b></b><span></span></div>';
+     el.querySelector('b').textContent = title;
+     el.querySelector('span').textContent = (tv ? 'Série' : 'Filme') + (yr ? ' · ' + yr : '');
+     el.onclick = () => editShow({ t: title, img: x.poster_path || '', s: tv ? 1 : 0, e: tv ? 1 : 0, pct: 0, svc: '' }, true);
      out.appendChild(el);
      });
+     } catch (e) { out.innerHTML = '<p class="hint">Sem ligação à internet.</p>'; }
      }
      function editShow(s, isNew) {
      modal(m => {
