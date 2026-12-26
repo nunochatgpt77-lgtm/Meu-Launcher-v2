@@ -900,7 +900,7 @@ jobs:
      ];
      let apps = [], favs = null, recent = LS.get('recent', []), view = 'home', openG = { ia: false };
      const find = re => apps.find(a => re.test(a.n));
-     const res = d => { const a = find(d.m); if (!a && d.so) return null; return a ? { n: a.n, p: a.p, c: d.c, amigo: d.amigo } : { n: d.n, u: d.u, c: d.c, amigo: d.amigo }; };
+     const res = d => { const a = find(d.m); if (!a && d.so) return null; return a ? { n: a.n, p: a.p, c: d.c, amigo: d.amigo } : { n: d.n, u: d.u, c: d.c, amigo: d.amigo, logo: d.logo }; };
      const byPkg = p => apps.find(a => a.p === p);
      const toObj = a => ({ n: a.n, p: a.p });
      function toast(t) {
@@ -1180,6 +1180,7 @@ jobs:
      const sb = document.createElement('button'); sb.className = 'nv';
      const mini = document.createElement('div'); mini.className = 'mini';
      if (o.p && A) { const im = document.createElement('img'); im.dataset.p = o.p; mini.appendChild(im); }
+     else if (o.logo) { const im = document.createElement('img'); im.src = o.logo; im.alt = o.n; im.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:inherit'; mini.appendChild(im); }
      else { mini.textContent = o.go ? '+' : o.n.charAt(0); if (o.c) mini.style.background = o.c; }
      sb.appendChild(mini);
      const sp = document.createElement('span'); sp.textContent = o.n; sb.appendChild(sp);
