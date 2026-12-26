@@ -491,6 +491,113 @@ jobs:
        } }).start();
      }
      @JavascriptInterface
+     public void enviarTecla(final String id, final String ip, final String tok, final String tecla) {
+       new Thread(new Runnable() { public void run() {
+         String[] r = null;
+         try { r = tentarTecla(ip, 8002, true, tok, tecla); } catch (Exception e) { r = null; }
+         if (r == null) {
+           try { r = tentarTecla(ip, 8001, false, tok, tecla); } catch (Exception e) { r = new String[]{"erro", ""}; }
+         }
+         final String js = "window.onTecla && onTecla(" + JSONObject.quote(id) + "," + JSONObject.quote(r[0]) + "," + JSONObject.quote(r[1]) + ")";
+         new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { public void run() { web.evaluateJavascript(js, null); } });
+       } }).start();
+     }
+     private String[] tentarTecla(String ip, int porta, boolean seguro, String tok, String tecla) throws Exception {
+       java.net.Socket sock;
+       if (seguro) {
+         javax.net.ssl.SSLContext ctx = javax.net.ssl.SSLContext.getInstance("TLS");
+         ctx.init(null, new javax.net.ssl.TrustManager[]{ new javax.net.ssl.X509TrustManager() {
+           public void checkClientTrusted(java.security.cert.X509Certificate[] c, String a) {}
+           public void checkServerTrusted(java.security.cert.X509Certificate[] c, String a) {}
+           public java.security.cert.X509Certificate[] getAcceptedIssuers() { return new java.security.cert.X509Certificate[0]; }
+         } }, new java.security.SecureRandom());
+         sock = ctx.getSocketFactory().createSocket(ip, porta);
+       } else {
+         sock = new java.net.Socket(ip, porta);
+       }
+       try {
+         sock.setSoTimeout(30000);
+         String nome = android.util.Base64.encodeToString("Meu Launcher".getBytes("UTF-8"), android.util.Base64.NO_WRAP);
+         String caminho = "/api/v2/channels/samsung.remote.control?name=" + java.net.URLEncoder.encode(nome, "UTF-8");
+         if (tok != null && tok.length() > 0) caminho += "&token=" + java.net.URLEncoder.encode(tok, "UTF-8");
+         byte[] kb = new byte[16];
+         new java.security.SecureRandom().nextBytes(kb);
+         String chave = android.util.Base64.encodeToString(kb, android.util.Base64.NO_WRAP);
+         java.io.OutputStream os = sock.getOutputStream();
+         String pedido = "GET " + caminho + " HTTP/1.1\r\nHost: " + ip + ":" + porta + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: " + chave + "\r\nSec-WebSocket-Version: 13\r\n\r\n";
+         os.write(pedido.getBytes("UTF-8"));
+         os.flush();
+         java.io.InputStream is = sock.getInputStream();
+         StringBuilder cab = new StringBuilder();
+         int b;
+         while ((b = is.read()) != -1) {
+           cab.append((char) b);
+           int L = cab.length();
+           if (L >= 4 && cab.substring(L - 4).equals("\r\n\r\n")) break;
+         }
+         if (!cab.toString().startsWith("HTTP/1.1 101")) throw new Exception("sem handshake");
+         String novoTok = "";
+         long fim = System.currentTimeMillis() + 30000;
+         while (System.currentTimeMillis() < fim) {
+           String msg = lerFrameTv(is);
+           if (msg == null) break;
+           if (msg.length() == 0) continue;
+           try {
+             JSONObject j = new JSONObject(msg);
+             if ("ms.channel.connect".equals(j.optString("event"))) {
+               JSONObject d = j.optJSONObject("data");
+               if (d != null) novoTok = d.optString("token", "");
+               break;
+             }
+           } catch (Exception e) {}
+         }
+         enviarFrameTv(os, "{\"method\":\"ms.remote.control\",\"params\":{\"Cmd\":\"Click\",\"DataOfCmd\":\"" + tecla + "\",\"Option\":\"false\",\"TypeOfRemote\":\"SendRemoteKey\"}}");
+         Thread.sleep(300);
+         return new String[]{"ok", novoTok.length() > 0 ? novoTok : (tok == null ? "" : tok)};
+       } finally {
+         try { sock.close(); } catch (Exception e) {}
+       }
+     }
+     private String lerFrameTv(java.io.InputStream is) throws Exception {
+       int b0 = is.read();
+       if (b0 < 0) return null;
+       int b1 = is.read();
+       if (b1 < 0) return null;
+       long len = b1 & 0x7F;
+       if (len == 126) { len = ((is.read() & 0xFF) << 8) | (is.read() & 0xFF); }
+       else if (len == 127) { len = 0; for (int i = 0; i < 8; i++) len = (len << 8) | (is.read() & 0xFF); }
+       boolean mascara = (b1 & 0x80) != 0;
+       byte[] mk = new byte[4];
+       if (mascara) for (int i = 0; i < 4; i++) mk[i] = (byte) is.read();
+       byte[] dados = new byte[(int) len];
+       int lido = 0;
+       while (lido < len) {
+         int n = is.read(dados, lido, (int) len - lido);
+         if (n < 0) return null;
+         lido += n;
+       }
+       if (mascara) for (int i = 0; i < dados.length; i++) dados[i] ^= mk[i % 4];
+       int op = b0 & 0x0F;
+       if (op == 0x8) return null;
+       if (op != 0x1) return "";
+       return new String(dados, "UTF-8");
+     }
+     private void enviarFrameTv(java.io.OutputStream os, String texto) throws Exception {
+       byte[] p = texto.getBytes("UTF-8");
+       java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+       bo.write(0x81);
+       int len = p.length;
+       if (len < 126) bo.write(0x80 | len);
+       else if (len < 65536) { bo.write(0x80 | 126); bo.write(len >> 8); bo.write(len & 0xFF); }
+       else throw new Exception("mensagem grande");
+       byte[] mk = new byte[4];
+       new java.security.SecureRandom().nextBytes(mk);
+       bo.write(mk, 0, 4);
+       for (int i = 0; i < len; i++) bo.write(p[i] ^ mk[i % 4]);
+       os.write(bo.toByteArray());
+       os.flush();
+     }
+     @JavascriptInterface
      public void buscarRss(final String id, final String url) {
      new Thread(new Runnable() { public void run() {
      String out = "";
@@ -1717,43 +1824,20 @@ jobs:
      setTimeout(() => inp.focus(), 80);
      });
      }
-     let tvWs = null, tvWsIp = null;
-     function tvLista() { return LS.get('tvs', []); }
+          function tvLista() { return LS.get('tvs', []); }
      function tvAtualIp() { return LS.get('tvAtual', null); }
      function tvNome(ip) { const t = tvLista().find(x => x.ip === ip); return t ? t.nome : ip; }
      function tvEstado(txt) { const e = document.getElementById('tvst'); if (e) e.textContent = txt; }
-     function tvLig(ip) {
-       if (tvWs && tvWsIp === ip && (tvWs.readyState === 0 || tvWs.readyState === 1)) return tvWs;
-       try { if (tvWs) tvWs.close(); } catch (e) {}
-       const tok = LS.get('tvtok_' + ip, '');
-       const url = 'ws://' + ip + ':8001/api/v2/channels/samsung.remote.control?name=' + btoa('Meu Launcher') + (tok ? '&token=' + encodeURIComponent(tok) : '');
-       const ws = new WebSocket(url);
-       tvWs = ws; tvWsIp = ip;
-       ws.onmessage = ev => {
-         try {
-           const j = JSON.parse(ev.data);
-           if (j.event === 'ms.channel.connect') {
-             const t = j.data && j.data.token;
-             if (t) LS.set('tvtok_' + ip, t);
-             tvEstado('Ligado a ' + tvNome(ip) + '. Já podes usar o comando.');
-           }
-         } catch (e) {}
-       };
-       ws.onerror = () => tvEstado('Não consegui ligar à TV. Confirma que está ligada e na mesma rede Wi-Fi.');
-       ws.onclose = () => { if (tvWs === ws) tvWs = null; };
-       return ws;
-     }
      function tvTecla(k) {
        const ip = tvAtualIp();
        if (!ip) { toast('Escolhe uma TV primeiro'); return; }
-       const ws = tvLig(ip);
-       const msg = JSON.stringify({ method: 'ms.remote.control', params: { Cmd: 'Click', DataOfCmd: k, Option: 'false', TypeOfRemote: 'SendRemoteKey' } });
-       const enviar = () => { try { ws.send(msg); } catch (e) { tvEstado('Falhou o envio. Tenta outra vez.'); } };
-       if (ws.readyState === 1) enviar();
-       else {
-         tvEstado('A ligar à TV… Se aparecer um pedido no ecrã da TV, aceita-o.');
-         ws.addEventListener('open', () => setTimeout(enviar, 400), { once: true });
-       }
+       if (!A || !A.enviarTecla) { toast('Só disponível no tablet'); return; }
+       tvEstado('A enviar comando para ' + tvNome(ip) + '…');
+       window.onTecla = (id, res, tok) => {
+         if (res === 'ok') { if (tok) LS.set('tvtok_' + ip, tok); tvEstado('Comando enviado para ' + tvNome(ip) + '.'); }
+         else tvEstado('Não consegui enviar. Confirma que a TV está ligada e aceita o pedido no ecrã, se aparecer.');
+       };
+       A.enviarTecla('tv', ip, LS.get('tvtok_' + ip, ''), k);
      }
      function tvProcurar() {
        if (!A || !A.procurarTvs) { toast('Só disponível no tablet'); return; }
