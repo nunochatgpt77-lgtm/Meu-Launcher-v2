@@ -84,7 +84,7 @@ jobs:
      android:label="Meu Launcher"
      android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
      android:hardwareAccelerated="true"
-     android:usesCleartextTraffic="false">
+     android:usesCleartextTraffic="true">
      <activity
      android:name=".MainActivity"
      android:exported="true"
@@ -423,6 +423,60 @@ jobs:
      final String js = "window.onIA && onIA(" + JSONObject.quote(id) + "," + code + "," + JSONObject.quote(out) + ")";
      new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { public void run() { web.evaluateJavascript(js, null); } });
      } }).start();
+     }
+     @JavascriptInterface
+     public void procurarTvs(final String id) {
+       new Thread(new Runnable() { public void run() {
+         final java.util.Set<String> prefixos = new java.util.HashSet<String>();
+         try {
+           for (java.util.Enumeration<java.net.NetworkInterface> en = java.net.NetworkInterface.getNetworkInterfaces(); en != null && en.hasMoreElements(); ) {
+             java.net.NetworkInterface ni = en.nextElement();
+             if (!ni.isUp() || ni.isLoopback()) continue;
+             for (java.net.InetAddress a : java.util.Collections.list(ni.getInetAddresses())) {
+               if (a instanceof java.net.Inet4Address && !a.isLoopbackAddress()) {
+                 String ip = a.getHostAddress();
+                 prefixos.add(ip.substring(0, ip.lastIndexOf('.') + 1));
+               }
+             }
+           }
+         } catch (Exception e) {}
+         final java.util.List<String> achadas = java.util.Collections.synchronizedList(new java.util.ArrayList<String>());
+         java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(48);
+         for (final String p : prefixos) {
+           for (int i = 1; i <= 254; i++) {
+             final String alvo = p + i;
+             pool.execute(new Runnable() { public void run() {
+               try {
+                 java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("http://" + alvo + ":8001/api/v2/").openConnection();
+                 c.setConnectTimeout(600); c.setReadTimeout(900);
+                 if (c.getResponseCode() == 200) {
+                   java.io.InputStream in = c.getInputStream();
+                   java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                   byte[] buf = new byte[4096]; int n;
+                   while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                   in.close();
+                   JSONObject j = new JSONObject(bo.toString("UTF-8"));
+                   JSONObject dev = j.optJSONObject("device");
+                   if (dev != null && dev.optString("type", "").toLowerCase().contains("samsung")) {
+                     String nome = dev.optString("name", dev.optString("modelName", "TV Samsung"));
+                     JSONObject o = new JSONObject();
+                     o.put("ip", alvo);
+                     o.put("nome", nome.replace("[TV] ", ""));
+                     achadas.add(o.toString());
+                   }
+                 }
+                 c.disconnect();
+               } catch (Exception e) {}
+             } });
+           }
+         }
+         pool.shutdown();
+         try { pool.awaitTermination(25, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e) {}
+         JSONArray arr = new JSONArray();
+         for (String x : achadas) { try { arr.put(new JSONObject(x)); } catch (Exception e) {} }
+         final String js = "window.onTvs && onTvs(" + JSONObject.quote(id) + "," + JSONObject.quote(arr.toString()) + ")";
+         new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { public void run() { web.evaluateJavascript(js, null); } });
+       } }).start();
      }
      @JavascriptInterface
      public void buscarRss(final String id, final String url) {
@@ -826,6 +880,7 @@ jobs:
      <div class="sep"></div>
      <div class="wx hb" id="wx" role="button" tabindex="0" aria-label="Escolher cidade"></div>
      <div class="sep"></div>
+     <button class="ib" id="remote" aria-label="Comando da televisão"></button>
      <button class="ib" id="cast" aria-label="Transmitir para a televisão"></button>
      <button class="ib" id="wifi" aria-label="Redes Wi-Fi"></button>
      <button class="ib" id="chrome" aria-label="Chrome" hidden></button>
@@ -1650,6 +1705,88 @@ jobs:
      setTimeout(() => inp.focus(), 80);
      });
      }
+     let tvWs = null, tvWsIp = null;
+     function tvLista() { return LS.get('tvs', []); }
+     function tvAtualIp() { return LS.get('tvAtual', null); }
+     function tvNome(ip) { const t = tvLista().find(x => x.ip === ip); return t ? t.nome : ip; }
+     function tvEstado(txt) { const e = document.getElementById('tvst'); if (e) e.textContent = txt; }
+     function tvLig(ip) {
+       if (tvWs && tvWsIp === ip && (tvWs.readyState === 0 || tvWs.readyState === 1)) return tvWs;
+       try { if (tvWs) tvWs.close(); } catch (e) {}
+       const tok = LS.get('tvtok_' + ip, '');
+       const url = 'ws://' + ip + ':8001/api/v2/channels/samsung.remote.control?name=' + btoa('Meu Launcher') + (tok ? '&token=' + encodeURIComponent(tok) : '');
+       const ws = new WebSocket(url);
+       tvWs = ws; tvWsIp = ip;
+       ws.onmessage = ev => {
+         try {
+           const j = JSON.parse(ev.data);
+           if (j.event === 'ms.channel.connect') {
+             const t = j.data && j.data.token;
+             if (t) LS.set('tvtok_' + ip, t);
+             tvEstado('Ligado a ' + tvNome(ip) + '. Já podes usar o comando.');
+           }
+         } catch (e) {}
+       };
+       ws.onerror = () => tvEstado('Não consegui ligar à TV. Confirma que está ligada e na mesma rede Wi-Fi.');
+       ws.onclose = () => { if (tvWs === ws) tvWs = null; };
+       return ws;
+     }
+     function tvTecla(k) {
+       const ip = tvAtualIp();
+       if (!ip) { toast('Escolhe uma TV primeiro'); return; }
+       const ws = tvLig(ip);
+       const msg = JSON.stringify({ method: 'ms.remote.control', params: { Cmd: 'Click', DataOfCmd: k, Option: 'false', TypeOfRemote: 'SendRemoteKey' } });
+       const enviar = () => { try { ws.send(msg); } catch (e) { tvEstado('Falhou o envio. Tenta outra vez.'); } };
+       if (ws.readyState === 1) enviar();
+       else {
+         tvEstado('A ligar à TV… Se aparecer um pedido no ecrã da TV, aceita-o.');
+         ws.addEventListener('open', () => setTimeout(enviar, 400), { once: true });
+       }
+     }
+     function tvProcurar() {
+       if (!A || !A.procurarTvs) { toast('Só disponível no tablet'); return; }
+       tvEstado('A procurar TVs na rede Wi-Fi… isto pode demorar uns segundos.');
+       window.onTvs = (id, txt) => {
+         let lista = [];
+         try { lista = JSON.parse(txt) || []; } catch (e) {}
+         if (!lista.length) { tvEstado('Não encontrei TVs Samsung. Confirma que estão ligadas e na mesma rede Wi-Fi do tablet.'); return; }
+         LS.set('tvs', lista);
+         if (!lista.some(t => t.ip === tvAtualIp())) LS.set('tvAtual', lista[0].ip);
+         tvModal();
+       };
+       A.procurarTvs('tvs');
+     }
+     function tvModal() {
+       modal(m => {
+         const lista = tvLista(), atual = tvAtualIp();
+         m.innerHTML = '<h3>Comando da TV</h3>';
+         const st = document.createElement('p'); st.className = 'hint'; st.id = 'tvst';
+         st.textContent = atual ? 'TV escolhida: ' + tvNome(atual) : 'Ainda não há TV escolhida. Procura as TVs na rede.';
+         m.appendChild(st);
+         m.appendChild(mbtn('Procurar TVs na rede', tvProcurar));
+         lista.forEach(t => m.appendChild(mbtn((t.ip === atual ? '✓ ' : '') + t.nome + ' (' + t.ip + ')', () => { LS.set('tvAtual', t.ip); tvModal(); })));
+         if (atual) {
+           const g = document.createElement('div');
+           g.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px';
+           const vazio = () => document.createElement('span');
+           const celulas = [
+             [null, ['KEY_UP', '▲'], null],
+             [['KEY_LEFT', '◀'], ['KEY_ENTER', 'OK'], ['KEY_RIGHT', '▶']],
+             [null, ['KEY_DOWN', '▼'], null],
+             [['KEY_RETURN', 'Voltar'], ['KEY_HOME', 'Início'], ['KEY_MUTE', 'Mudo']],
+             [['KEY_VOLDOWN', 'Vol −'], ['KEY_POWER', 'Ligar/Desligar'], ['KEY_VOLUP', 'Vol +']]
+           ];
+           celulas.forEach(linha => linha.forEach(c => g.appendChild(c ? mbtn(c[1], () => tvTecla(c[0])) : vazio())));
+           m.appendChild(g);
+         }
+         m.appendChild(mbtn('Fechar', closeModal));
+       });
+     }
+     if (!TV) {
+       $('#remote').innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><circle cx="12" cy="7" r="1.2"/><circle cx="12" cy="12" r="2.6"/><path d="M12 17.5v.01"/></svg>';
+       $('#remote svg').style.cssText = 'width:30px;height:30px';
+       $('#remote').onclick = tvModal;
+     } else { $('#remote').hidden = true; }
      $('#wx').onclick = cityModal;
      $('#clock').onclick = () => A ? A.openDateSettings() : toast('Só disponível no tablet');
      $('#cast').onclick = () => A ? A.openCast() : toast('Só disponível no tablet');
