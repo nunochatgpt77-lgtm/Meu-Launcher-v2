@@ -620,6 +620,36 @@ jobs:
        } }).start();
      }
      @JavascriptInterface
+     public void listarAppsTv(final String id, final String ip) {
+       new Thread(new Runnable() { public void run() {
+         String out = "[]";
+         try {
+           java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("http://" + ip + ":8001/api/v2/applications").openConnection();
+           c.setConnectTimeout(2000); c.setReadTimeout(5000);
+           java.io.InputStream in = c.getInputStream();
+           java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+           byte[] buf = new byte[8192]; int n;
+           while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+           in.close();
+           c.disconnect();
+           JSONArray dados = new JSONObject(bo.toString("UTF-8")).optJSONArray("data");
+           JSONArray arr = new JSONArray();
+           if (dados != null) {
+             for (int i = 0; i < dados.length(); i++) {
+               JSONObject a = dados.getJSONObject(i);
+               JSONObject o = new JSONObject();
+               o.put("id", a.optString("appId", ""));
+               o.put("nome", a.optString("name", ""));
+               arr.put(o);
+             }
+           }
+           out = arr.toString();
+         } catch (Exception e) { out = "[]"; }
+         final String js = "window.onAppsTv && onAppsTv(" + JSONObject.quote(id) + "," + JSONObject.quote(out) + ")";
+         new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { public void run() { web.evaluateJavascript(js, null); } });
+       } }).start();
+     }
+     @JavascriptInterface
      public void buscarRss(final String id, final String url) {
      new Thread(new Runnable() { public void run() {
      String out = "";
@@ -1866,7 +1896,6 @@ jobs:
        };
        A.enviarTecla('tv', ip, LS.get('tvtok_' + ip, ''), k);
      }
-     const APPS_TV = [['Netflix', '3201907018807,11101200001'], ['YouTube', '111299001912'], ['Prime Video', '3201512006785,3201910019365'], ['Disney+', '3201901017640,3202009021709'], ['Apple TV', '3201807016597'], ['HBO Max', '3202301029760,3201601007230']];
      function tvApp(appId) {
        const ip = tvAtualIp();
        if (!ip) { toast('Escolhe uma TV primeiro'); return; }
@@ -1874,6 +1903,25 @@ jobs:
        tvEstado('A abrir a app na TV…');
        window.onApp = (id, res) => tvEstado(res === 'ok' ? 'App aberta na ' + tvNome(ip) + '.' : 'Não consegui abrir a app. Confirma a ligação à TV.');
        A.abrirAppTv('tv', ip, appId);
+     }
+     const APPS_FILTRO = /netflix|youtube|prime|disney|apple tv|hbo|max|sky|velo/i;
+     let tvApsAberto = false;
+     function tvAtualizarApps() {
+       const ip = tvAtualIp();
+       if (!ip) { toast('Escolhe uma TV primeiro'); return; }
+       if (!A || !A.listarAppsTv) { toast('Só disponível no tablet'); return; }
+       tvEstado('A ler as apps da TV…');
+       window.onAppsTv = (id, txt) => {
+         let lista = [];
+         try { lista = JSON.parse(txt) || []; } catch (e) {}
+         if (!lista.length) { tvEstado('Não consegui ler as apps da TV. Confirma que a TV está ligada e na mesma rede.'); return; }
+         const filtradas = lista.filter(a => APPS_FILTRO.test(a.nome)).map(a => ({ id: a.id, nome: a.nome }));
+         LS.set('tvApps_' + ip, filtradas);
+         tvApsAberto = true;
+         tvModal();
+         tvEstado(filtradas.length ? 'Lista de apps atualizada.' : 'A TV não tem apps de streaming que eu reconheça.');
+       };
+       A.listarAppsTv('tv', ip);
      }
      function tvProcurar() {
        if (!A || !A.procurarTvs) { toast('Só disponível no tablet'); return; }
@@ -1911,9 +1959,13 @@ jobs:
            celulas.forEach(linha => linha.forEach(c => g.appendChild(c ? mbtn(c[1], () => tvTecla(c[0])) : vazio())));
      const ap = document.createElement('div');
      ap.style.cssText = 'display:none;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px';
-     APPS_TV.forEach(a => ap.appendChild(mbtn(a[0], () => tvApp(a[1]))));
+     const guardadas = LS.get('tvApps_' + atual, []);
+     if (!guardadas.length) { const h = document.createElement('p'); h.className = 'hint'; h.style.gridColumn = '1 / -1'; h.textContent = 'Ainda não li as apps da TV. Carrega em Atualizar lista da TV.'; ap.appendChild(h); }
+     guardadas.forEach(a => ap.appendChild(mbtn(a.nome, () => tvApp(a.id))));
+     ap.appendChild(mbtn('Atualizar lista da TV', tvAtualizarApps));
+     ap.style.display = tvApsAberto ? 'grid' : 'none';
      m.appendChild(g);
-     m.appendChild(mbtn('Aplicações', () => { ap.style.display = ap.style.display === 'none' ? 'grid' : 'none'; }));
+     m.appendChild(mbtn('Aplicações', () => { tvApsAberto = !tvApsAberto; ap.style.display = tvApsAberto ? 'grid' : 'none'; }));
      m.appendChild(ap);
      }
      m.appendChild(mbtn('Fechar', closeModal));
