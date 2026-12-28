@@ -598,6 +598,24 @@ jobs:
        os.flush();
      }
      @JavascriptInterface
+     public void abrirAppTv(final String id, final String ip, final String appId) {
+       new Thread(new Runnable() { public void run() {
+         String res = "erro";
+         try {
+           java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("http://" + ip + ":8001/api/v2/applications/" + appId).openConnection();
+           c.setConnectTimeout(2000); c.setReadTimeout(4000);
+           c.setRequestMethod("POST");
+           c.setDoOutput(true);
+           c.getOutputStream().close();
+           int code = c.getResponseCode();
+           if (code >= 200 && code < 300) res = "ok";
+           c.disconnect();
+         } catch (Exception e) { res = "erro"; }
+         final String js = "window.onApp && onApp(" + JSONObject.quote(id) + "," + JSONObject.quote(res) + ")";
+         new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { public void run() { web.evaluateJavascript(js, null); } });
+       } }).start();
+     }
+     @JavascriptInterface
      public void buscarRss(final String id, final String url) {
      new Thread(new Runnable() { public void run() {
      String out = "";
@@ -1003,6 +1021,7 @@ jobs:
      <button class="ib" id="cast" aria-label="Transmitir para a televisão"></button>
      <button class="ib" id="wifi" aria-label="Redes Wi-Fi"></button>
      <button class="ib" id="chrome" aria-label="Chrome" hidden></button>
+     <button class="ib" id="play" aria-label="Play Store" hidden></button>
      <button class="ib" id="gear" aria-label="Definições"></button>
      </div>
      </header>
@@ -1472,6 +1491,10 @@ jobs:
      const cb = $('#chrome');
      if (ch) { cb.hidden = false; longPress(cb, () => appMenu({ n: ch.n, p: ch.p }), () => open({ n: ch.n, p: ch.p })); cb.innerHTML = A ? '<img data-p="' + ch.p + '" alt="Chrome">' : 'C'; }
      else cb.hidden = true;
+     const pl = find(/play store|loja play/i);
+     const pb = $('#play');
+     if (pl) { pb.hidden = false; longPress(pb, () => appMenu({ n: pl.n, p: pl.p }), () => open({ n: pl.n, p: pl.p })); pb.innerHTML = A ? '<img data-p="' + pl.p + '" alt="Play Store">' : 'P'; }
+     else pb.hidden = true;
      agendarMissoes();
      render();
      }
@@ -1839,6 +1862,15 @@ jobs:
        };
        A.enviarTecla('tv', ip, LS.get('tvtok_' + ip, ''), k);
      }
+     const APPS_TV = [['Netflix', '11101200001'], ['YouTube', '111299001912'], ['Prime Video', '3201512006785'], ['Disney+', '3201901017640'], ['Apple TV', '3201807016597'], ['HBO Max', '3201601007230']];
+     function tvApp(appId) {
+       const ip = tvAtualIp();
+       if (!ip) { toast('Escolhe uma TV primeiro'); return; }
+       if (!A || !A.abrirAppTv) { toast('Só disponível no tablet'); return; }
+       tvEstado('A abrir a app na TV…');
+       window.onApp = (id, res) => tvEstado(res === 'ok' ? 'App aberta na ' + tvNome(ip) + '.' : 'Não consegui abrir a app. Confirma a ligação à TV.');
+       A.abrirAppTv('tv', ip, appId);
+     }
      function tvProcurar() {
        if (!A || !A.procurarTvs) { toast('Só disponível no tablet'); return; }
        tvEstado('A procurar TVs na rede Wi-Fi… isto pode demorar uns segundos.');
@@ -1873,9 +1905,14 @@ jobs:
              [['KEY_VOLDOWN', 'Vol −'], ['KEY_POWER', 'Ligar/Desligar'], ['KEY_VOLUP', 'Vol +']]
            ];
            celulas.forEach(linha => linha.forEach(c => g.appendChild(c ? mbtn(c[1], () => tvTecla(c[0])) : vazio())));
-           m.appendChild(g);
-         }
-         m.appendChild(mbtn('Fechar', closeModal));
+     const ap = document.createElement('div');
+     ap.style.cssText = 'display:none;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px';
+     APPS_TV.forEach(a => ap.appendChild(mbtn(a[0], () => tvApp(a[1]))));
+     m.appendChild(g);
+     m.appendChild(mbtn('Aplicações', () => { ap.style.display = ap.style.display === 'none' ? 'grid' : 'none'; }));
+     m.appendChild(ap);
+     }
+     m.appendChild(mbtn('Fechar', closeModal));
        });
      }
      if (!TV) {
