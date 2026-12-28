@@ -1698,7 +1698,7 @@ jobs:
      const mensagens = [{ role: 'system', content: IA_GUIA }].concat(iaMsgs.filter(x => !x.temp).map(x => ({ role: x.r === 'u' ? 'user' : 'assistant', content: x.t })));
      const body = JSON.stringify({ model: modelo, messages: mensagens });
      for (let t = 0; t < 2; t++) {
-     const r = await iaPedir('https://openrouter.ai/api/v1/chat/completions', body, 'POST');
+     const r = await iaPedir('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', body, 'POST');
      const j = iaJson(r);
      if ((r.code === 503 || r.code === 429) && t < 1) { await new Promise(res => setTimeout(res, 3000)); continue; }
      if (r.code >= 400 || j.error) throw new Error(iaErro(r, j));
@@ -1708,18 +1708,8 @@ jobs:
      throw new Error('sem resposta');
      }
      async function perguntarIA() {
-     let lista = LS.get('miModelos', null);
-     if (!lista || !lista.t || !lista.ordem || Date.now() - lista.t > 86400000) {
-     const r = await iaPedir('https://openrouter.ai/api/v1/models');
-     const j = iaJson(r);
-     if (r.code >= 400 || j.error) throw new Error(iaErro(r, j));
-     const ids = (j.data || []).map(x => x.id).filter(n => /:free$/.test(n) && !/vision|embed|tts|whisper|guard|tool|image|audio|coder|reason|r1/i.test(n));
-     const ordem = ids.filter(n => /llama.*70b|llama-3\.3/i.test(n)).concat(ids.filter(n => /llama|gemma|qwen|deepseek|mistral/i.test(n))).concat(ids).filter((n, i, a) => a.indexOf(n) === i).slice(0, 5);
-     lista = { t: Date.now(), ordem: ordem };
-     LS.set('miModelos', lista);
-     }
-     if (!lista.ordem.length) throw new Error('nenhum modelo disponivel para esta chave');
-     const tentar = lista.ordem.slice(0, 5);
+     const lista = { ordem: ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'] };
+     const tentar = lista.ordem;
      try {
      let erro = null;
      for (const m of tentar) {
