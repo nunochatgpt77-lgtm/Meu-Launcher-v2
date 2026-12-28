@@ -620,86 +620,6 @@ jobs:
        } }).start();
      }
      @JavascriptInterface
-     public void listarAppsTv(final String id, final String ip, final String tok) {
-       new Thread(new Runnable() { public void run() {
-         String out = "[]";
-         try { out = tentarListarApps(ip, 8002, true, tok); } catch (Exception e) { out = "[]"; }
-         if (out == null || out.equals("[]")) {
-           try { out = tentarListarApps(ip, 8001, false, tok); } catch (Exception e) { out = "[]"; }
-         }
-         final String js = "window.onAppsTv && onAppsTv(" + JSONObject.quote(id) + "," + JSONObject.quote(out == null ? "[]" : out) + ")";
-         new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { public void run() { web.evaluateJavascript(js, null); } });
-       } }).start();
-     }
-     private String tentarListarApps(String ip, int porta, boolean seguro, String tok) throws Exception {
-       java.net.Socket sock;
-       if (seguro) {
-         javax.net.ssl.SSLContext ctx = javax.net.ssl.SSLContext.getInstance("TLS");
-         ctx.init(null, new javax.net.ssl.TrustManager[]{ new javax.net.ssl.X509TrustManager() {
-           public void checkClientTrusted(java.security.cert.X509Certificate[] c, String a) {}
-           public void checkServerTrusted(java.security.cert.X509Certificate[] c, String a) {}
-           public java.security.cert.X509Certificate[] getAcceptedIssuers() { return new java.security.cert.X509Certificate[0]; }
-         } }, new java.security.SecureRandom());
-         sock = ctx.getSocketFactory().createSocket(ip, porta);
-       } else {
-         sock = new java.net.Socket(ip, porta);
-       }
-       try {
-         sock.setSoTimeout(20000);
-         String nome = android.util.Base64.encodeToString("Meu Launcher".getBytes("UTF-8"), android.util.Base64.NO_WRAP);
-         String caminho = "/api/v2/channels/samsung.remote.control?name=" + java.net.URLEncoder.encode(nome, "UTF-8");
-         if (tok != null && tok.length() > 0) caminho += "&token=" + java.net.URLEncoder.encode(tok, "UTF-8");
-         byte[] kb = new byte[16];
-         new java.security.SecureRandom().nextBytes(kb);
-         String chave = android.util.Base64.encodeToString(kb, android.util.Base64.NO_WRAP);
-         java.io.OutputStream os = sock.getOutputStream();
-         String pedido = "GET " + caminho + " HTTP/1.1\r\nHost: " + ip + ":" + porta + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: " + chave + "\r\nSec-WebSocket-Version: 13\r\n\r\n";
-         os.write(pedido.getBytes("UTF-8"));
-         os.flush();
-         java.io.InputStream is = sock.getInputStream();
-         StringBuilder cab = new StringBuilder();
-         int b;
-         while ((b = is.read()) != -1) {
-           cab.append((char) b);
-           int L = cab.length();
-           if (L >= 4 && cab.substring(L - 4).equals("\r\n\r\n")) break;
-         }
-         if (!cab.toString().startsWith("HTTP/1.1 101")) throw new Exception("sem handshake");
-         boolean conectado = false;
-         long fim = System.currentTimeMillis() + 30000;
-         while (System.currentTimeMillis() < fim) {
-           String msg = lerFrameTv(is);
-           if (msg == null) break;
-           if (msg.length() == 0) continue;
-           try {
-             JSONObject j = new JSONObject(msg);
-             String ev = j.optString("event", "");
-             if (!conectado && "ms.channel.connect".equals(ev)) {
-               conectado = true;
-               enviarFrameTv(os, "{\"method\":\"ms.channel.emit\",\"params\":{\"event\":\"ed.installedApp.get\",\"to\":\"host\"}}");
-             } else if ("ed.installedApp.get".equals(ev)) {
-               JSONObject d = j.optJSONObject("data");
-               JSONArray dados = d != null ? d.optJSONArray("data") : null;
-               JSONArray arr = new JSONArray();
-               if (dados != null) {
-                 for (int i = 0; i < dados.length(); i++) {
-                   JSONObject a = dados.getJSONObject(i);
-                   JSONObject o = new JSONObject();
-                   o.put("id", a.optString("appId", ""));
-                   o.put("nome", a.optString("name", ""));
-                   arr.put(o);
-                 }
-               }
-               return arr.toString();
-             }
-           } catch (Exception e) {}
-         }
-         return "[]";
-       } finally {
-         try { sock.close(); } catch (Exception e) {}
-       }
-     }
-     @JavascriptInterface
      public void buscarRss(final String id, final String url) {
      new Thread(new Runnable() { public void run() {
      String out = "";
@@ -1946,6 +1866,7 @@ jobs:
        };
        A.enviarTecla('tv', ip, LS.get('tvtok_' + ip, ''), k);
      }
+     const APPS_TV = [['Netflix', '3201907018807,11101200001'], ['YouTube', '111299001912'], ['Prime Video', '3201512006785,3201910019365'], ['Disney+', '3201901017640,3202009021709'], ['Apple TV', '3201807016597'], ['HBO Max', '3202301029760,3201601007230']];
      function tvApp(appId) {
        const ip = tvAtualIp();
        if (!ip) { toast('Escolhe uma TV primeiro'); return; }
@@ -1953,25 +1874,6 @@ jobs:
        tvEstado('A abrir a app na TV…');
        window.onApp = (id, res) => tvEstado(res === 'ok' ? 'App aberta na ' + tvNome(ip) + '.' : 'Não consegui abrir a app. Confirma a ligação à TV.');
        A.abrirAppTv('tv', ip, appId);
-     }
-     const APPS_FILTRO = /netflix|youtube|prime|disney|apple tv|hbo|max|sky|velo/i;
-     let tvApsAberto = false;
-     function tvAtualizarApps() {
-       const ip = tvAtualIp();
-       if (!ip) { toast('Escolhe uma TV primeiro'); return; }
-       if (!A || !A.listarAppsTv) { toast('Só disponível no tablet'); return; }
-       tvEstado('A ler as apps da TV…');
-       window.onAppsTv = (id, txt) => {
-         let lista = [];
-         try { lista = JSON.parse(txt) || []; } catch (e) {}
-         if (!lista.length) { tvEstado('Não consegui ler as apps da TV. Confirma que a TV está ligada e na mesma rede.'); return; }
-         const filtradas = lista.filter(a => APPS_FILTRO.test(a.nome)).map(a => ({ id: a.id, nome: a.nome }));
-         LS.set('tvApps_' + ip, filtradas);
-         tvApsAberto = true;
-         tvModal();
-         tvEstado(filtradas.length ? 'Lista de apps atualizada.' : 'A TV não tem apps de streaming que eu reconheça.');
-       };
-       A.listarAppsTv('tv', ip, LS.get('tvtok_' + ip, ''));
      }
      function tvProcurar() {
        if (!A || !A.procurarTvs) { toast('Só disponível no tablet'); return; }
@@ -2009,13 +1911,9 @@ jobs:
            celulas.forEach(linha => linha.forEach(c => g.appendChild(c ? mbtn(c[1], () => tvTecla(c[0])) : vazio())));
      const ap = document.createElement('div');
      ap.style.cssText = 'display:none;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px';
-     const guardadas = LS.get('tvApps_' + atual, []);
-     if (!guardadas.length) { const h = document.createElement('p'); h.className = 'hint'; h.style.gridColumn = '1 / -1'; h.textContent = 'Ainda não li as apps da TV. Carrega em Atualizar lista da TV.'; ap.appendChild(h); }
-     guardadas.forEach(a => ap.appendChild(mbtn(a.nome, () => tvApp(a.id))));
-     ap.appendChild(mbtn('Atualizar lista da TV', tvAtualizarApps));
-     ap.style.display = tvApsAberto ? 'grid' : 'none';
+     APPS_TV.forEach(a => ap.appendChild(mbtn(a[0], () => tvApp(a[1]))));
      m.appendChild(g);
-     m.appendChild(mbtn('Aplicações', () => { tvApsAberto = !tvApsAberto; ap.style.display = tvApsAberto ? 'grid' : 'none'; }));
+     m.appendChild(mbtn('Aplicações', () => { ap.style.display = ap.style.display === 'none' ? 'grid' : 'none'; }));
      m.appendChild(ap);
      }
      m.appendChild(mbtn('Fechar', closeModal));
