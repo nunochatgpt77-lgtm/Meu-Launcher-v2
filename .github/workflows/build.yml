@@ -620,34 +620,84 @@ jobs:
        } }).start();
      }
      @JavascriptInterface
-     public void listarAppsTv(final String id, final String ip) {
+     public void listarAppsTv(final String id, final String ip, final String tok) {
        new Thread(new Runnable() { public void run() {
          String out = "[]";
-         try {
-           java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("http://" + ip + ":8001/api/v2/applications").openConnection();
-           c.setConnectTimeout(2000); c.setReadTimeout(5000);
-           java.io.InputStream in = c.getInputStream();
-           java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
-           byte[] buf = new byte[8192]; int n;
-           while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
-           in.close();
-           c.disconnect();
-           JSONArray dados = new JSONObject(bo.toString("UTF-8")).optJSONArray("data");
-           JSONArray arr = new JSONArray();
-           if (dados != null) {
-             for (int i = 0; i < dados.length(); i++) {
-               JSONObject a = dados.getJSONObject(i);
-               JSONObject o = new JSONObject();
-               o.put("id", a.optString("appId", ""));
-               o.put("nome", a.optString("name", ""));
-               arr.put(o);
-             }
-           }
-           out = arr.toString();
-         } catch (Exception e) { out = "[]"; }
-         final String js = "window.onAppsTv && onAppsTv(" + JSONObject.quote(id) + "," + JSONObject.quote(out) + ")";
+         try { out = tentarListarApps(ip, 8002, true, tok); } catch (Exception e) { out = "[]"; }
+         if (out == null || out.equals("[]")) {
+           try { out = tentarListarApps(ip, 8001, false, tok); } catch (Exception e) { out = "[]"; }
+         }
+         final String js = "window.onAppsTv && onAppsTv(" + JSONObject.quote(id) + "," + JSONObject.quote(out == null ? "[]" : out) + ")";
          new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { public void run() { web.evaluateJavascript(js, null); } });
        } }).start();
+     }
+     private String tentarListarApps(String ip, int porta, boolean seguro, String tok) throws Exception {
+       java.net.Socket sock;
+       if (seguro) {
+         javax.net.ssl.SSLContext ctx = javax.net.ssl.SSLContext.getInstance("TLS");
+         ctx.init(null, new javax.net.ssl.TrustManager[]{ new javax.net.ssl.X509TrustManager() {
+           public void checkClientTrusted(java.security.cert.X509Certificate[] c, String a) {}
+           public void checkServerTrusted(java.security.cert.X509Certificate[] c, String a) {}
+           public java.security.cert.X509Certificate[] getAcceptedIssuers() { return new java.security.cert.X509Certificate[0]; }
+         } }, new java.security.SecureRandom());
+         sock = ctx.getSocketFactory().createSocket(ip, porta);
+       } else {
+         sock = new java.net.Socket(ip, porta);
+       }
+       try {
+         sock.setSoTimeout(20000);
+         String nome = android.util.Base64.encodeToString("Meu Launcher".getBytes("UTF-8"), android.util.Base64.NO_WRAP);
+         String caminho = "/api/v2/channels/samsung.remote.control?name=" + java.net.URLEncoder.encode(nome, "UTF-8");
+         if (tok != null && tok.length() > 0) caminho += "&token=" + java.net.URLEncoder.encode(tok, "UTF-8");
+         byte[] kb = new byte[16];
+         new java.security.SecureRandom().nextBytes(kb);
+         String chave = android.util.Base64.encodeToString(kb, android.util.Base64.NO_WRAP);
+         java.io.OutputStream os = sock.getOutputStream();
+         String pedido = "GET " + caminho + " HTTP/1.1\r\nHost: " + ip + ":" + porta + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: " + chave + "\r\nSec-WebSocket-Version: 13\r\n\r\n";
+         os.write(pedido.getBytes("UTF-8"));
+         os.flush();
+         java.io.InputStream is = sock.getInputStream();
+         StringBuilder cab = new StringBuilder();
+         int b;
+         while ((b = is.read()) != -1) {
+           cab.append((char) b);
+           int L = cab.length();
+           if (L >= 4 && cab.substring(L - 4).equals("\r\n\r\n")) break;
+         }
+         if (!cab.toString().startsWith("HTTP/1.1 101")) throw new Exception("sem handshake");
+         boolean conectado = false;
+         long fim = System.currentTimeMillis() + 30000;
+         while (System.currentTimeMillis() < fim) {
+           String msg = lerFrameTv(is);
+           if (msg == null) break;
+           if (msg.length() == 0) continue;
+           try {
+             JSONObject j = new JSONObject(msg);
+             String ev = j.optString("event", "");
+             if (!conectado && "ms.channel.connect".equals(ev)) {
+               conectado = true;
+               enviarFrameTv(os, "{\"method\":\"ms.channel.emit\",\"params\":{\"event\":\"ed.installedApp.get\",\"to\":\"host\"}}");
+             } else if ("ed.installedApp.get".equals(ev)) {
+               JSONObject d = j.optJSONObject("data");
+               JSONArray dados = d != null ? d.optJSONArray("data") : null;
+               JSONArray arr = new JSONArray();
+               if (dados != null) {
+                 for (int i = 0; i < dados.length(); i++) {
+                   JSONObject a = dados.getJSONObject(i);
+                   JSONObject o = new JSONObject();
+                   o.put("id", a.optString("appId", ""));
+                   o.put("nome", a.optString("name", ""));
+                   arr.put(o);
+                 }
+               }
+               return arr.toString();
+             }
+           } catch (Exception e) {}
+         }
+         return "[]";
+       } finally {
+         try { sock.close(); } catch (Exception e) {}
+       }
      }
      @JavascriptInterface
      public void buscarRss(final String id, final String url) {
@@ -1921,7 +1971,7 @@ jobs:
          tvModal();
          tvEstado(filtradas.length ? 'Lista de apps atualizada.' : 'A TV não tem apps de streaming que eu reconheça.');
        };
-       A.listarAppsTv('tv', ip);
+       A.listarAppsTv('tv', ip, LS.get('tvtok_' + ip, ''));
      }
      function tvProcurar() {
        if (!A || !A.procurarTvs) { toast('Só disponível no tablet'); return; }
