@@ -602,14 +602,18 @@ jobs:
        new Thread(new Runnable() { public void run() {
          String res = "erro";
          try {
-           java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("http://" + ip + ":8001/api/v2/applications/" + appId).openConnection();
-           c.setConnectTimeout(2000); c.setReadTimeout(4000);
-           c.setRequestMethod("POST");
-           c.setDoOutput(true);
-           c.getOutputStream().close();
-           int code = c.getResponseCode();
-           if (code >= 200 && code < 300) res = "ok";
-           c.disconnect();
+           for (String aid : appId.split(",")) {
+             try {
+               java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("http://" + ip + ":8001/api/v2/applications/" + aid.trim()).openConnection();
+               c.setConnectTimeout(2000); c.setReadTimeout(4000);
+               c.setRequestMethod("POST");
+               c.setDoOutput(true);
+               c.getOutputStream().close();
+               int code = c.getResponseCode();
+               c.disconnect();
+               if (code >= 200 && code < 300) { res = "ok"; break; }
+             } catch (Exception ex) {}
+           }
          } catch (Exception e) { res = "erro"; }
          final String js = "window.onApp && onApp(" + JSONObject.quote(id) + "," + JSONObject.quote(res) + ")";
          new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { public void run() { web.evaluateJavascript(js, null); } });
@@ -1862,7 +1866,7 @@ jobs:
        };
        A.enviarTecla('tv', ip, LS.get('tvtok_' + ip, ''), k);
      }
-     const APPS_TV = [['Netflix', '11101200001'], ['YouTube', '111299001912'], ['Prime Video', '3201512006785'], ['Disney+', '3201901017640'], ['Apple TV', '3201807016597'], ['HBO Max', '3201601007230']];
+     const APPS_TV = [['Netflix', '3201907018807,11101200001'], ['YouTube', '111299001912'], ['Prime Video', '3201512006785,3201910019365'], ['Disney+', '3201901017640,3202009021709'], ['Apple TV', '3201807016597'], ['HBO Max', '3202301029760,3201601007230']];
      function tvApp(appId) {
        const ip = tvAtualIp();
        if (!ip) { toast('Escolhe uma TV primeiro'); return; }
