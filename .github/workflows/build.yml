@@ -494,9 +494,9 @@ jobs:
      public void enviarTecla(final String id, final String ip, final String tok, final String tecla) {
        new Thread(new Runnable() { public void run() {
          String[] r = null;
-         try { r = tentarTecla(ip, 8002, true, tok, new String[]{msgTecla(tecla)}); } catch (Exception e) { r = null; }
+         try { r = tentarTecla(ip, 8002, true, tok, msgTecla(tecla)); } catch (Exception e) { r = null; }
          if (r == null) {
-           try { r = tentarTecla(ip, 8001, false, tok, new String[]{msgTecla(tecla)}); } catch (Exception e) { r = new String[]{"erro", ""}; }
+           try { r = tentarTecla(ip, 8001, false, tok, msgTecla(tecla)); } catch (Exception e) { r = new String[]{"erro", ""}; }
          }
          final String js = "window.onTecla && onTecla(" + JSONObject.quote(id) + "," + JSONObject.quote(r[0]) + "," + JSONObject.quote(r[1]) + ")";
          new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { public void run() { web.evaluateJavascript(js, null); } });
@@ -506,26 +506,11 @@ jobs:
      public void enviarTexto(final String id, final String ip, final String tok, final String texto) {
        new Thread(new Runnable() { public void run() {
          String[] r = null;
-         try { r = tentarTecla(ip, 8002, true, tok, new String[]{msgTexto(texto)}); } catch (Exception e) { r = null; }
+         try { r = tentarTecla(ip, 8002, true, tok, msgTexto(texto)); } catch (Exception e) { r = null; }
          if (r == null) {
-           try { r = tentarTecla(ip, 8001, false, tok, new String[]{msgTexto(texto)}); } catch (Exception e) { r = new String[]{"erro", ""}; }
+           try { r = tentarTecla(ip, 8001, false, tok, msgTexto(texto)); } catch (Exception e) { r = new String[]{"erro", ""}; }
          }
          final String js = "window.onTexto && onTexto(" + JSONObject.quote(id) + "," + JSONObject.quote(r[0]) + "," + JSONObject.quote(r[1]) + ")";
-         new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { public void run() { web.evaluateJavascript(js, null); } });
-       } }).start();
-     }
-     @JavascriptInterface
-     public void enviarSequencia(final String id, final String ip, final String tok, final String sequencia) {
-       new Thread(new Runnable() { public void run() {
-         String[] teclas = sequencia.split(",");
-         String[] corpos = new String[teclas.length];
-         for (int i = 0; i < teclas.length; i++) corpos[i] = msgTecla(teclas[i].trim());
-         String[] r = null;
-         try { r = tentarTecla(ip, 8002, true, tok, corpos); } catch (Exception e) { r = null; }
-         if (r == null) {
-           try { r = tentarTecla(ip, 8001, false, tok, corpos); } catch (Exception e) { r = new String[]{"erro", ""}; }
-         }
-         final String js = "window.onTecla && onTecla(" + JSONObject.quote(id) + "," + JSONObject.quote(r[0]) + "," + JSONObject.quote(r[1]) + ")";
          new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { public void run() { web.evaluateJavascript(js, null); } });
        } }).start();
      }
@@ -536,7 +521,7 @@ jobs:
        String b64 = android.util.Base64.encodeToString(texto.getBytes(java.nio.charset.StandardCharsets.UTF_8), android.util.Base64.NO_WRAP);
        return "{\"method\":\"ms.remote.control\",\"params\":{\"Cmd\":\"" + b64 + "\",\"DataOfCmd\":\"base64\",\"Option\":\"false\",\"TypeOfRemote\":\"SendInputString\"}}";
      }
-     private String[] tentarTecla(String ip, int porta, boolean seguro, String tok, String[] corpos) throws Exception {
+     private String[] tentarTecla(String ip, int porta, boolean seguro, String tok, String corpo) throws Exception {
        java.net.Socket sock;
        if (seguro) {
          javax.net.ssl.SSLContext ctx = javax.net.ssl.SSLContext.getInstance("TLS");
@@ -585,7 +570,7 @@ jobs:
              }
            } catch (Exception e) {}
          }
-         for (String c : corpos) { enviarFrameTv(os, c); Thread.sleep(180); }
+         enviarFrameTv(os, corpo);
          Thread.sleep(300);
          return new String[]{"ok", novoTok.length() > 0 ? novoTok : (tok == null ? "" : tok)};
        } finally {
@@ -1899,35 +1884,17 @@ jobs:
        };
        A.enviarTecla('tv', ip, LS.get('tvtok_' + ip, ''), k);
      }
-     const TECLADO_LINHAS = ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
-     function tvSequenciaTexto(t) {
-       const passos = [];
-       for (let i = 0; i < 6; i++) passos.push('KEY_UP');
-       for (let i = 0; i < 12; i++) passos.push('KEY_LEFT');
-       let L = 0, C = 0;
-       for (const ch of t.toLowerCase()) {
-         let l = -1, c = -1;
-         TECLADO_LINHAS.forEach((linha, i) => { const j = linha.indexOf(ch); if (j >= 0) { l = i; c = j; } });
-         if (l < 0) continue;
-         while (L < l) { passos.push('KEY_DOWN'); L++; }
-         while (L > l) { passos.push('KEY_UP'); L--; }
-         while (C < c) { passos.push('KEY_RIGHT'); C++; }
-         while (C > c) { passos.push('KEY_LEFT'); C--; }
-         passos.push('KEY_ENTER');
-       }
-       return passos.join(',');
-     }
      function tvTexto(t) {
        const ip = tvAtualIp();
        if (!ip) { toast('Escolhe uma TV primeiro'); return; }
        if (!t) { toast('Escreve primeiro'); return; }
-       if (!A || !A.enviarSequencia) { toast('Só disponível no tablet'); return; }
+       if (!A || !A.enviarTexto) { toast('Só disponível no tablet'); return; }
        tvEstado('A enviar texto para ' + tvNome(ip) + '…');
-       window.onTecla = (id, res, tok) => {
+       window.onTexto = (id, res, tok) => {
          if (res === 'ok') { if (tok) LS.set('tvtok_' + ip, tok); tvEstado('Texto enviado para ' + tvNome(ip) + '. Vê se apareceu na TV.'); }
          else tvEstado('Não consegui enviar o texto. Confirma que a TV está ligada.');
        };
-       A.enviarSequencia('tv', ip, LS.get('tvtok_' + ip, ''), tvSequenciaTexto(t));
+       A.enviarTexto('tv', ip, LS.get('tvtok_' + ip, ''), t);
      }
      const APPS_TV = [['Netflix', '3201907018807,11101200001'], ['YouTube', '111299001912'], ['Prime Video', '3201512006785,3201910019365'], ['Disney+', '3201901017640,3202009021709'], ['Apple TV', '3201807016597'], ['HBO Max', '3202301029760,3201601007230']];
      function tvApp(appId) {
@@ -1982,13 +1949,8 @@ jobs:
      inp.type = 'text'; inp.id = 'tvtexto'; inp.placeholder = 'Escreve aqui e envia para a TV';
      inp.style.cssText = 'flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid #334;background:#0b1024;color:inherit;font-size:16px';
      tx.appendChild(inp);
-     tx.appendChild(mbtn('Enviar para a TV', () => tvTexto(inp.value)));
+     tx.appendChild(mbtn('Enviar texto', () => tvTexto(inp.value)));
      m.appendChild(tx);
-     const teclas = document.createElement('div');
-     teclas.style.cssText = 'display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:8px';
-     'qwertyuiopasdfghjklzxcvbnm'.split('').forEach(ch => teclas.appendChild(mbtn(ch, () => { inp.value += ch; })));
-     teclas.appendChild(mbtn('⌫', () => { inp.value = inp.value.slice(0, -1); }));
-     m.appendChild(teclas);
      m.appendChild(mbtn('Aplicações', () => { ap.style.display = ap.style.display === 'none' ? 'grid' : 'none'; }));
      m.appendChild(ap);
      }
