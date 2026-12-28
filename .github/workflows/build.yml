@@ -1708,7 +1708,16 @@ jobs:
      throw new Error('sem resposta');
      }
      async function perguntarIA() {
-     const lista = { ordem: ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'] };
+     let lista = LS.get('miModelosG', null);
+     if (!lista || !lista.t || !lista.ordem || Date.now() - lista.t > 86400000) {
+     const r = await iaPedir('https://generativelanguage.googleapis.com/v1beta/openai/models');
+     const j = iaJson(r);
+     if (r.code >= 400 || j.error) throw new Error(iaErro(r, j));
+     const ids = (j.data || []).map(x => String(x.id).replace(/^models\//, '')).filter(n => /gemini/i.test(n) && /flash/i.test(n) && !/image|tts|live|embed|audio|thinking|exp|preview/i.test(n));
+     lista = { t: Date.now(), ordem: ids.slice(0, 5) };
+     LS.set('miModelosG', lista);
+     }
+     if (!lista.ordem.length) throw new Error('nenhum modelo Gemini disponível para esta chave');
      const tentar = lista.ordem;
      try {
      let erro = null;
