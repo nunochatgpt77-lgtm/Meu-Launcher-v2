@@ -951,6 +951,19 @@ jobs:
      .row2{display:flex;gap:12px;margin-top:6px}
      .row2 .btn{margin:0;width:auto;flex:1}
      .danger{border-color:#c44}
+     #protetor{position:fixed;inset:0;z-index:9000;background:#05070d;overflow:hidden;color:#fff;cursor:pointer}
+     #protetor .pt-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;animation:ptFade 1.6s ease forwards,ptZoom 16s linear forwards;transform-origin:50% 50%}
+     #protetor .pt-veu{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,.7));pointer-events:none}
+     #protetor .pt-info{position:absolute;left:max(16px,5vw);right:max(16px,5vw);bottom:8vh;text-shadow:0 2px 14px rgba(0,0,0,.9);pointer-events:none}
+     #pt-hora{font-size:min(20vw,200px);font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+     #pt-data{font-size:clamp(18px,3vw,30px);text-transform:capitalize;margin-top:6px}
+     #pt-tempo{display:flex;align-items:center;gap:12px;margin-top:14px;font-size:clamp(16px,2.4vw,24px);flex-wrap:wrap}
+     #pt-tempo svg{width:44px;height:44px}
+     #pt-tempo i{font-style:normal;opacity:.85;font-size:.8em}
+     #pt-missao{margin-top:14px;font-size:clamp(14px,2vw,20px);opacity:.92}
+     @keyframes ptFade{to{opacity:1}}
+     @keyframes ptZoom{from{transform:scale(1)}to{transform:scale(1.1)}}
+     @media (prefers-reduced-motion:reduce){#protetor .pt-img{animation:ptFade 1.6s ease forwards}}
      @media (max-width:900px){#clock{font-size:34px}.wx small,.wx i{display:none}.brand small{display:none}}
      /* Modo TV (só com comando) */
      body.tv .planet{display:none}
@@ -1191,7 +1204,7 @@ jobs:
      let shows = LS.get('shows', []);
      const saveShows = () => LS.set('shows', shows);
      function backupExportar() {
-     const dados = { v: 1, favs: LS.get('favs', []), miss: LS.get('miss', []), recent: LS.get('recent', []), city: LS.get('city', null) };
+     const dados = { v: 1, favs: LS.get('favs', []), miss: LS.get('miss', []), recent: LS.get('recent', []), city: LS.get('city', null), protetor: LS.get('protetor', 2) };
      const txt = JSON.stringify(dados);
      modal(m => {
      const h = document.createElement('h3'); h.textContent = 'Backup'; m.append(h);
@@ -1217,6 +1230,7 @@ jobs:
      if (Array.isArray(d.miss)) { LS.set('miss', d.miss); try { if (A && A.saveMissions) A.saveMissions(JSON.stringify(d.miss)); } catch (e) {} }
      if (Array.isArray(d.recent)) LS.set('recent', d.recent);
      if (d.city) LS.set('city', d.city);
+     if (typeof d.protetor === 'number') LS.set('protetor', d.protetor);
      closeModal(); toast('Backup restaurado'); location.reload();
      }));
      r.append(mbtn('Cancelar', closeModal));
@@ -1462,6 +1476,7 @@ jobs:
      gr.append(btn('Definições do Android', 'Wi-Fi, ecrã, som, aplicações…', () => A ? A.openSettings() : toast('Só disponível no tablet')));
      if (!TV) gr.append(btn('Launcher predefinido', 'Escolher qual o ecrã inicial do tablet', () => A ? A.openHomeSettings() : toast('Só disponível no tablet')));
      gr.append(btn('Chave TMDB', tkey() ? 'Guardada. Toca para alterar' : 'Necessária para as capas das séries', tmdbKeyModal));
+     gr.append(btn('Protetor de ecrã', protetorResumo(), protetorModal));
      m.append(hint('Versão 9 do launcher (Wi-Fi, hora e cidades)'));
      gr.append(btn('Exportar backup', 'Copia as definições para guardar', backupExportar));
      gr.append(btn('Importar backup', 'Restaura favoritos, missões e cidade', backupImportar));
@@ -1934,8 +1949,140 @@ jobs:
      addEventListener('online', netUpd); addEventListener('offline', netUpd); netUpd();
      $('#gear').innerHTML = svg('gear');
      $('#gear').onclick = () => go('settings');
+     let pAtivo = false, pImgs = [], pIdx = 0, pClk = null, pRot = null, pTimer = null;
+     function protetorMinutos() { return LS.get('protetor', 2); }
+     function protetorResumo() { const m = protetorMinutos(); return m ? 'Depois de ' + m + (m === 1 ? ' minuto' : ' minutos') + ' sem toques' : 'Desligado'; }
+     function protetorReiniciar() {
+       clearTimeout(pTimer); pTimer = null;
+       const m = protetorMinutos();
+       if (!m) return;
+       pTimer = setTimeout(protetorMostrar, m * 60000);
+     }
+     function protetorPreparar() {
+       if ($('#protetor')) return;
+       const ov = document.createElement('div');
+       ov.id = 'protetor'; ov.hidden = true;
+       ov.innerHTML = '<div class="pt-veu"></div><div class="pt-info"><div id="pt-hora"></div><div id="pt-data"></div><div id="pt-tempo"></div><div id="pt-missao"></div></div>';
+       ov.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); protetorFechar(); });
+       document.body.appendChild(ov);
+       document.addEventListener('pointerdown', () => { if (!pAtivo) protetorReiniciar(); });
+       document.addEventListener('keydown', () => { if (!pAtivo) protetorReiniciar(); });
+     }
+     function protetorFechar() {
+       if (!pAtivo) return false;
+       pAtivo = false;
+       const ov = $('#protetor');
+       if (ov) { ov.hidden = true; ov.querySelectorAll('.pt-img').forEach(i => i.remove()); }
+       clearInterval(pClk); clearInterval(pRot); pClk = null; pRot = null;
+       protetorReiniciar();
+       return true;
+     }
+     async function protetorImagens() {
+       const locais = (LS.get('shows', []) || []).map(s => s.img).filter(Boolean).map(s => /^https?:/.test(s) ? s : 'https://image.tmdb.org/t/p/w780' + s);
+       if (locais.length) return locais;
+       if (!tkey()) return [];
+       try {
+         const r = await tmdb('trending/movie/week?language=pt-PT');
+         const j = await r.json();
+         return (j.results || []).filter(x => x.poster_path).map(x => 'https://image.tmdb.org/t/p/w780' + x.poster_path);
+       } catch (e) { return []; }
+     }
+     function protetorImagem() {
+       if (!pImgs.length) return;
+       const ov = $('#protetor');
+       if (!ov) return;
+       const img = document.createElement('img');
+       img.className = 'pt-img'; img.alt = '';
+       img.onerror = () => img.remove();
+       img.src = pImgs[pIdx % pImgs.length]; pIdx++;
+       ov.insertBefore(img, ov.firstChild);
+       setTimeout(() => { const velhas = ov.querySelectorAll('.pt-img'); for (let i = 1; i < velhas.length; i++) velhas[i].remove(); }, 1800);
+     }
+     function condicao(c) {
+       if (c <= 1) return 'Céu limpo';
+       if (c === 2) return 'Pouco nublado';
+       if (c === 3) return 'Nublado';
+       if (c === 45 || c === 48) return 'Nevoeiro';
+       if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return 'Chuva';
+       if (c >= 95) return 'Trovoada';
+       return 'Nublado';
+     }
+     function proximaMissao() {
+       const lista = LS.get('miss', []) || [];
+       const agora = Date.now();
+       let melhor = null;
+       lista.forEach(x => {
+         if (x.data) {
+           const t = new Date(x.data + 'T' + x.h + ':00').getTime();
+           if (t > agora && (!melhor || t < melhor.t)) melhor = { n: x.n, t: t };
+           return;
+         }
+         const [hh, mm] = String(x.h).split(':').map(Number);
+         for (let k = 0; k < 8; k++) {
+           const dt = new Date();
+           dt.setDate(dt.getDate() + k);
+           if (dt.getDay() !== +x.d) continue;
+           dt.setHours(hh, mm, 0, 0);
+           const t = dt.getTime();
+           if (t > agora) { if (!melhor || t < melhor.t) melhor = { n: x.n, t: t }; break; }
+         }
+       });
+       return melhor;
+     }
+     function quandoMissao(t) {
+       const d = new Date(t), h = new Date();
+       const dias = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(h.getFullYear(), h.getMonth(), h.getDate())) / 86400000);
+       const nomes = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+       const quando = dias === 0 ? 'hoje' : dias === 1 ? 'amanhã' : nomes[d.getDay()];
+       return quando + ' às ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+     }
+     function protetorAtualizar() {
+       const agora = new Date();
+       const hEl = $('#pt-hora'); if (!hEl) return;
+       hEl.textContent = agora.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+       const pdd = String(agora.getDate()).padStart(2, '0'), pmm = String(agora.getMonth() + 1).padStart(2, '0'), paa = String(agora.getFullYear()).slice(-2);
+     $('#pt-data').textContent = pdd + '/' + pmm + '/' + paa;
+       const w = LS.get('wx', null);
+       const el = $('#pt-tempo'); el.innerHTML = '';
+       if (w) {
+         el.innerHTML = wxIcon(w.c);
+         const sp = document.createElement('span');
+         const b = document.createElement('b'); b.textContent = w.t + '°C';
+         sp.append(b, ' ' + condicao(w.c) + ' · ' + city().n);
+         const i = document.createElement('i'); i.textContent = 'mín ' + w.mn + '° · máx ' + w.mx + '°';
+         el.append(sp, i);
+       }
+       const p = proximaMissao();
+       $('#pt-missao').textContent = p ? 'Próxima missão: ' + p.n + ' — ' + quandoMissao(p.t) : '';
+     }
+     async function protetorMostrar() {
+       if (pAtivo) return;
+       if (!protetorMinutos()) return;
+       if (document.visibilityState !== 'visible' || $('#modal').classList.contains('on')) { protetorReiniciar(); return; }
+       protetorPreparar();
+       pAtivo = true;
+       const ov = $('#protetor');
+       ov.hidden = false;
+       ov.querySelectorAll('.pt-img').forEach(i => i.remove());
+       protetorAtualizar();
+       pImgs = (await protetorImagens()).sort(() => Math.random() - 0.5);
+       pIdx = 0;
+       if (!pAtivo) return;
+       protetorImagem();
+       pClk = setInterval(protetorAtualizar, 1000);
+       pRot = setInterval(protetorImagem, 9000);
+     }
+     function protetorModal() {
+       modal(m => {
+         const h = document.createElement('h3'); h.textContent = 'Protetor de ecrã'; m.append(h);
+         m.append(lab('Mostra capas de filmes e séries quando o launcher fica parado sem toques.'));
+         [[0, 'Desligado'], [1, '1 minuto'], [2, '2 minutos'], [5, '5 minutos'], [10, '10 minutos']].forEach(([v, t]) => m.append(mbtn((protetorMinutos() === v ? '✓ ' : '') + t, () => { LS.set('protetor', v); closeModal(); protetorReiniciar(); render(); toast('Protetor: ' + t); })));
+         m.append(mbtn('Fechar', closeModal));
+       });
+     }
      tick(); setInterval(tick, 1000);
      wx(); setInterval(wx, 15 * 60 * 1000);
+     protetorPreparar(); protetorReiniciar();
      loadApps();
      // Navegação com o comando da TV
      if (TV) (function () {
@@ -2017,6 +2164,8 @@ jobs:
      cur.click();
      }
      window.tvKey = k => {
+     if (protetorFechar()) return;
+     protetorReiniciar();
      ensure();
      if (!cur) return;
      if (k === 'ok') ok();
