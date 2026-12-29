@@ -1098,11 +1098,16 @@ jobs:
      { n: 'Muse', m: /^muse$/i, c: '#1c1c1e', u: 'https://www.meta.ai' },
      { n: 'Amigo ai', m: /^amigo/i, c: '#1a4fd6', u: 'https://amigo-ai-2395.ai.studio', amigo: true }
      ],
+     music: [
+     { n: 'Spotify', m: /^spotify$/i, c: '#1db954', u: 'https://open.spotify.com' },
+     { n: 'Deezer', m: /^deezer$/i, c: '#a238ff', u: 'https://www.deezer.com' },
+     { n: 'Tidal', m: /^tidal$/i, c: '#111', u: 'https://tidal.com' }
+     ],
      shortcuts: [
      { n: 'Chrome', m: /^(google )?chrome$/i, c: '#4285f4', u: 'https://www.google.com' },
      { n: 'Play Store', m: /play store|loja play/i, c: '#0f9d58', u: 'https://play.google.com' }
      ],
-     fav: [/play store/i, /^youtube$/i, /spotify/i, /deezer/i, /disney/i, /^meo/i, /^nos/i, /rtp play/i]
+     fav: [/play store/i, /^youtube$/i, /spotify/i, /deezer/i, /^meo/i, /^nos/i, /rtp play/i]
      };
      const MOCK = [
      { n: 'Netflix', p: 'mock.netflix' }, { n: 'YouTube', p: 'mock.yt' }, { n: 'Spotify', p: 'mock.sp' },
@@ -1436,11 +1441,14 @@ jobs:
      } else if (view === 'stream') {
      const vis = streamOrd().filter(d => res(d));
      const lista = vis.map(res);
-     m.append(sec('Streaming', 'monitor'), gridOrdenavel(lista, (de, para) => {
+     const dadosStream = gridOrdenavel(lista, (de, para) => {
      const visN = vis.map(d => d.n); const full = streamOrd().map(d => d.n);
      const fa = full.indexOf(visN[de]), fb = full.indexOf(visN[para]); [full[fa], full[fb]] = [full[fb], full[fa]];
      LS.set('strOrd', full); render();
-     }));
+     });
+     m.append(sec('Streaming', 'monitor'), dadosStream);
+     const linha = document.createElement('hr'); linha.style.cssText = 'border:0;border-top:1px solid rgba(255,255,255,.18);margin:22px 0';
+     m.append(linha, sec('Música', 'bolt'), grid(D.music.map(res)));
      } else if (view === 'ia') { m.append(sec('IA', 'chip'), grid(AI));
      } else if (view === 'apps') {
      m.append(sec('Aplicações', 'grid'), hint((TV ? 'Mantém o OK' : 'Mantém o dedo') + ' numa app para ver as informações ou pôr nos Favoritos (estrela).'), grid(allApps, true));
@@ -1480,7 +1488,6 @@ jobs:
      m.append(hint('Versão 9 do launcher (Wi-Fi, hora e cidades)'));
      gr.append(btn('Exportar backup', 'Copia as definições para guardar', backupExportar));
      gr.append(btn('Importar backup', 'Restaura favoritos, missões e cidade', backupImportar));
-     gr.append(btn('Repor favoritos', 'Volta à seleção inicial de apps', () => { favs = D.fav.map(find).filter(Boolean).map(a => a.p); LS.set('favs', favs); toast('Favoritos repostos'); render(); }));
       const abre = u => A ? A.openUrl(u) : toast('Só disponível no tablet');
      m.append(sec('Instruções', 'chip'));
      m.append(hint('Chave da IA (OpenRouter, para o Assistente)'));
@@ -1501,6 +1508,7 @@ jobs:
      apps.sort((a, b) => a.n.localeCompare(b.n, 'pt'));
      favs = LS.get('favs', null);
      if (!favs) { favs = D.fav.map(find).filter(Boolean).map(a => a.p); LS.set('favs', favs); }
+     if (!LS.get('semDisney', false)) { favs = favs.filter(p => !/disney/i.test(p)); LS.set('favs', favs); LS.set('semDisney', true); }
      // Chrome entra uma vez nos Favoritos (se o tirares, não volta)
      const ch = find(/^(google )?chrome$/i);
      if (ch && !LS.get('chromeFav', false)) {
@@ -1682,7 +1690,7 @@ jobs:
      'Missoes: no separador Missoes carrega em Nova missao, escreve o nome, escolhe o dia da semana e a hora (hora e minutos nas listas). A missao repete-se todas as semanas, aparece como notificacao e como cartao no centro do ecra. Para isso funcionar, o tablet precisa de permissao para alarmes exatos e para aparecer por cima de outras apps.',
      'Wi-Fi: o icone do Wi-Fi abre as redes Wi-Fi. Transmitir: o icone do ecra com ondinhas, no topo, abre as opcoes de transmissao do Android; escolhes a televisao ou o Xiaomi TV Stick da lista (tem de estar na mesma rede Wi-Fi e ter a transmissao ativa). Relogio: ao tocar na hora abres as definicoes de data e hora. Meteorologia: toca na cidade para escolher outra; ha um botao para voltar a Castro Marim.',
      'Missoes: alem de repetir todas as semanas, podes escolher Data unica (dia, mes e ano) para uma missao que acontece so uma vez, como 11 de janeiro. Depois de disparar, a missao desaparece sozinha da lista.',
-     'Definicoes: tem os botoes Definicoes do Android, Launcher predefinido, Chave TMDB e Repor favoritos. As instrucoes para as chaves estao no fim.',
+     'Definicoes: tem os botoes Definicoes do Android, Launcher predefinido, Chave TMDB, Exportar backup e Importar backup. As instrucoes para as chaves estao no fim.',
      'Favoritos e apps: mantem o dedo (ou o OK no comando) numa app para abrir o menu com as opcoes. Em Aplicacoes encontras todas as apps instaladas.',
      'Se nao souberes a resposta sobre o launcher, diz isso e sugere ver o separador Instrucoes. Nao inventes funcionalidades que o launcher nao tem.'
      ].join('\n');
